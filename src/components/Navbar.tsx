@@ -156,7 +156,9 @@ const Navbar = () => {
             alt="Mediyaz ART Bank"
             width={320}
             height={95}
-            priority
+            loading="eager"
+            quality={75}
+            sizes="(max-width: 640px) 160px, 240px"
             className="h-12 sm:h-16 lg:h-18 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </Link>

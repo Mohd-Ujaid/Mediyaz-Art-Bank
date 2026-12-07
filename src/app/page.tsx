@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { Playfair_Display, Montserrat } from "next/font/google";
 import { ShieldCheck, ArrowRight, Clock } from "lucide-react";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -12,14 +12,15 @@ export const revalidate = 300;
 
 const montserrat = Montserrat({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600", "700"],
   variable: "--font-montserrat",
   display: "swap",
+  preload: false,
 });
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
   variable: "--font-playfair",
   display: "swap",
 });
@@ -84,31 +85,55 @@ export default async function HomePage() {
 
   const featuredArticles = await getHomepageBlogs();
 
+  const { props: desktopHeroProps } = getImageProps({
+    src: "/img/hero.webp",
+    alt: "Mediyaz ART Bank - Intended Parents and Altruistic Donor Gamete Support",
+    fill: true,
+    quality: 75,
+    sizes: "100vw",
+    priority: true,
+  });
+
+  const {
+    props: { srcSet: mobileHeroSrcSet, style: mobileHeroStyle, ...mobileHeroRest },
+  } = getImageProps({
+    src: "/img/hero-mobile.webp",
+    alt: "Mediyaz ART Bank - Intended Parents and Altruistic Donor Gamete Support",
+    fill: true,
+    quality: 75,
+    sizes: "100vw",
+    priority: true,
+  });
+
   return (
     <>
       {/* ================= HERO SECTION ================= */}
       <section className="min-h-screen relative top-0 pb-20 sm:pb-24">
-        {/* Fixed Hero Background Image - Content scrolls over fixed image */}
-        <div className="w-full h-full min-h-[100vh] fixed inset-0 z-[-1] overflow-hidden">
-          <Image
-            src="/img/hero.webp"
-            alt="Mediyaz ART Bank - Intended Parents and Altruistic Donor Gamete Support"
-            fill
-            priority
-            quality={85}
-            sizes="100vw"
-            className="object-cover object-center"
-          />
+        {/* Fixed Hero Background Image on Desktop, Absolute on Mobile */}
+        <div className="w-full h-full min-h-[100vh] absolute md:fixed inset-0 z-[-1] overflow-hidden">
+          <picture className="block w-full h-full relative">
+            <source media="(min-width: 768px)" srcSet={desktopHeroProps.srcSet} sizes="100vw" />
+            <img
+              {...mobileHeroRest}
+              srcSet={mobileHeroSrcSet}
+              sizes="100vw"
+              style={mobileHeroStyle}
+              fetchPriority="high"
+              loading="eager"
+              decoding="sync"
+              className="w-full h-full object-cover object-center"
+            />
+          </picture>
         </div>
         
         {/* Refined gradient scrim for optimal contrast and warmth */}
-        <div className="fixed inset-0 z-[-1] bg-gradient-to-br from-white/85 via-white/50 to-black/25 pointer-events-none" />
+        <div className="absolute md:fixed inset-0 z-[-1] bg-gradient-to-br from-white/85 via-white/50 to-black/25 pointer-events-none" />
 
         <div className="relative z-2 max-w-[92.5rem] mx-auto px-6 sm:px-10 pt-28 sm:pt-36 lg:pt-44">
           
           {/* Statutory Credential Badge */}
           <div className="mb-3">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-[#285b63]/25 text-[#285b63] text-xs font-bold tracking-wide shadow-xs">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 md:backdrop-blur-md border border-[#285b63]/25 text-[#285b63] text-xs font-bold tracking-wide shadow-xs">
               <ShieldCheck className="w-4 h-4 text-[#285b63]" />
               Assisted Reproductive Technology (Regulation) Act, 2021
             </span>
@@ -127,7 +152,7 @@ export default async function HomePage() {
           <div className="mt-8 sm:mt-10 flex flex-col md:flex-row items-stretch md:items-start w-full relative gap-6 sm:gap-8 lg:gap-10">
             
             {/* First Hero Card: Intending Parent */}
-            <div className="w-full max-w-[24.5rem] mx-auto md:mx-0 text-center rounded-3xl bg-white/95 backdrop-blur-md p-6 sm:p-7 border border-slate-200/90 shadow-xl shadow-slate-900/5 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-[#ff7664]/60 flex flex-col justify-between group">
+            <div className="w-full max-w-[24.5rem] mx-auto md:mx-0 text-center rounded-3xl bg-white/95 md:backdrop-blur-md p-6 sm:p-7 border border-slate-200/90 shadow-xl shadow-slate-900/5 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-[#ff7664]/60 flex flex-col justify-between group">
               <div>
                 <h2
                   className={`text-2xl sm:text-[1.85rem] font-medium text-[#1d3840] leading-snug mb-5 tracking-tight ${playfair.className}`}
@@ -142,6 +167,8 @@ export default async function HomePage() {
                       alt="Intending Parent Support"
                       width={240}
                       height={240}
+                      loading="eager"
+                      quality={75}
                       sizes="(max-width: 640px) 232px, 240px"
                       className="rounded-full w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -156,7 +183,7 @@ export default async function HomePage() {
               <div className="flex gap-2.5 sm:gap-3 items-center justify-center pt-2">
                 <Link
                   href="/aspiring-parents/donors"
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-white bg-[#ff6b59] hover:bg-[#ff5242] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-white bg-[#c53b2c] hover:bg-[#a82f22] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
                   Find Your Donor
                 </Link>
@@ -164,13 +191,13 @@ export default async function HomePage() {
                   href="/aspiring-parents"
                   className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
-                  Learn More
+                  Parent Guide
                 </Link>
               </div>
             </div>
 
             {/* Second Hero Card: Become a Donor */}
-            <div className="w-full max-w-[24.5rem] mx-auto md:mx-0 text-center rounded-3xl bg-white/95 backdrop-blur-md p-6 sm:p-7 border border-slate-200/90 shadow-xl shadow-slate-900/5 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-[#d8b870] flex flex-col justify-between group">
+            <div className="w-full max-w-[24.5rem] mx-auto md:mx-0 text-center rounded-3xl bg-white/95 md:backdrop-blur-md p-6 sm:p-7 border border-slate-200/90 shadow-xl shadow-slate-900/5 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 hover:border-[#d8b870] flex flex-col justify-between group">
               <div>
                 <h2
                   className={`text-2xl sm:text-[1.85rem] font-medium text-[#1d3840] leading-snug mb-5 tracking-tight ${playfair.className}`}
@@ -185,6 +212,7 @@ export default async function HomePage() {
                       alt="Become an Altruistic Donor"
                       width={240}
                       height={240}
+                      quality={75}
                       sizes="(max-width: 640px) 232px, 240px"
                       className="rounded-full w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -207,7 +235,7 @@ export default async function HomePage() {
                   href="/for-donors"
                   className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
-                  Learn More
+                  Donor Eligibility
                 </Link>
               </div>
             </div>
@@ -380,9 +408,9 @@ export default async function HomePage() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href="/aspiring-parents"
-                  className={`min-h-[44px] text-white inline-flex items-center justify-center text-xs sm:text-sm rounded-xl font-bold tracking-wide px-7 py-3 bg-[#ff6b59] transition duration-200 hover:bg-[#ff5242] shadow-xs hover:shadow-md active:scale-95 ${montserrat.className}`}
+                  className={`min-h-[44px] text-white inline-flex items-center justify-center text-xs sm:text-sm rounded-xl font-bold tracking-wide px-7 py-3 bg-[#c53b2c] transition duration-200 hover:bg-[#a82f22] shadow-xs hover:shadow-md active:scale-95 ${montserrat.className}`}
                 >
-                  Learn More
+                  Explore Parent Services
                 </Link>
                 <Link
                   href="/compliance"
@@ -552,8 +580,8 @@ export default async function HomePage() {
                     <div className="mt-5">
                       <p className="text-xs text-slate-500 mb-2 flex items-center justify-between flex-wrap gap-1">
                         <span>{formatDate(article.publishedAt)}</span>
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                          <Clock className="w-3 h-3 text-slate-400" />
+                        <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                          <Clock className="w-3 h-3 text-slate-600" />
                           {article.readTime}
                         </span>
                       </p>
@@ -572,7 +600,7 @@ export default async function HomePage() {
 
                   <div className="mt-5 pt-2 border-t border-slate-100 flex items-center justify-end">
                     <Link
-                      className="min-h-[44px] px-2 inline-flex items-center text-xs font-bold text-[#ff7664] hover:text-[#ff5242] transition gap-1 group-hover:translate-x-1 duration-200"
+                      className="min-h-[44px] px-2 inline-flex items-center text-xs font-bold text-[#c53b2c] hover:text-[#a82f22] transition gap-1 group-hover:translate-x-1 duration-200"
                       href={`/blogs/${article.slug}`}
                     >
                       Read article <ArrowRight className="w-3.5 h-3.5" />
