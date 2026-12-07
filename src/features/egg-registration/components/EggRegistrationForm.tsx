@@ -92,6 +92,8 @@ const EGG_DOCUMENTS = [
   { key: "aadhaarFront", label: "Aadhaar Card (Front)", required: true, folder: "documents", cropMode: "document" as const },
   { key: "aadhaarBack", label: "Aadhaar Card (Back)", required: true, folder: "documents", cropMode: "document" as const },
   { key: "signature", label: "Donor Digital Signature", required: true, folder: "documents", cropMode: "signature" as const },
+  { key: "husbandAadhaar", label: "Husband's Aadhaar Card (Optional)", required: false, folder: "documents", cropMode: "document" as const },
+  { key: "husbandPan", label: "Husband's PAN Card (Optional)", required: false, folder: "documents", cropMode: "document" as const },
 ];
 
 const selectFieldClass = (hasError?: boolean, extraClass = "") =>

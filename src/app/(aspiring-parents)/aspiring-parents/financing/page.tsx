@@ -15,7 +15,7 @@ const FinancingPage = () => {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/img/home1.webp"
             alt="ART Banking Services & Financial Clarity - Mediyaz ART Bank"
             fill
             priority

@@ -36,7 +36,7 @@ export default function DonorCompensationPage() {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/images/clinical_donor_hero.jpg"
             alt="Donor Care, Insurance & Reimbursement - Mediyaz ART Bank India"
             fill
             priority

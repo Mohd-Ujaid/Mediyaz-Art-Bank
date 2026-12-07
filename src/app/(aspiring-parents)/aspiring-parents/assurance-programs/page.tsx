@@ -15,7 +15,7 @@ const AssuranceProgramsPage = () => {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/img/aspiring_parent_2.webp"
             alt="Clinical Assurance - Mediyaz ART Bank"
             fill
             priority

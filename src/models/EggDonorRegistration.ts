@@ -95,6 +95,8 @@ export interface IEggDonorRegistration extends Document {
     aadhaarFront?: IDonorFileRef;
     aadhaarBack?: IDonorFileRef;
     signature?: IDonorFileRef;
+    husbandAadhaar?: IDonorFileRef;
+    husbandPan?: IDonorFileRef;
     otherDocument?: IDonorFileRef;
   };
 
@@ -266,6 +268,8 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
       aadhaarFront: fileRefSubSchema,
       aadhaarBack: fileRefSubSchema,
       signature: fileRefSubSchema,
+      husbandAadhaar: fileRefSubSchema,
+      husbandPan: fileRefSubSchema,
       otherDocument: fileRefSubSchema,
     },
 

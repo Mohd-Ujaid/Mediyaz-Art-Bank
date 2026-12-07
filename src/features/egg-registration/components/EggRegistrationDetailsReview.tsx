@@ -78,6 +78,8 @@ export function EggRegistrationDetailsReview({
     { label: "Aadhaar Card (Front)", doc: documents.aadhaarFront, required: true },
     { label: "Aadhaar Card (Back)", doc: documents.aadhaarBack, required: true },
     { label: "Donor Digital Signature", doc: documents.signature, required: true },
+    { label: "Husband's Aadhaar Card", doc: documents.husbandAadhaar, required: false },
+    { label: "Husband's PAN Card", doc: documents.husbandPan, required: false },
   ];
 
   return (

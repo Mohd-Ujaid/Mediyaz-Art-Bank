@@ -100,6 +100,8 @@ const defaultDocuments: EggDocuments = {
   aadhaarFront: null,
   aadhaarBack: null,
   signature: null,
+  husbandAadhaar: null,
+  husbandPan: null,
   otherDocument: null,
 };
 

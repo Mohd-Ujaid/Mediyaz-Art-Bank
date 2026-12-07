@@ -109,7 +109,7 @@ export default function DonorFaqsPage() {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/img/about_4.webp"
             alt="Donor FAQs - Mediyaz ART Bank India"
             fill
             priority

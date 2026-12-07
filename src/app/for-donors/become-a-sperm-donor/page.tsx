@@ -15,7 +15,7 @@ export default function BecomeASpermDonorPage() {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/images/sperm_donor_banner.jpg"
             alt="Become a Sperm Donor in India - Mediyaz ART Bank"
             fill
             priority
@@ -49,7 +49,7 @@ export default function BecomeASpermDonorPage() {
             <div className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-[#edf3f1] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
               <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-md">
                 <Image
-                  src="/img/find_donor_1.webp"
+                  src="/images/male_donor_portrait.jpg"
                   alt="Apply as a Sperm Donor"
                   fill
                   className="object-cover"
@@ -220,7 +220,7 @@ export default function BecomeASpermDonorPage() {
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
               <div className="relative h-44 w-full bg-[#1d3840]">
                 <Image
-                  src="/img/find_donor_1.png"
+                  src="/images/sperm_cell_lab.jpg"
                   alt="Become a Sperm Donor"
                   fill
                   className="object-cover"

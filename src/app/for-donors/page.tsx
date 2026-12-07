@@ -15,7 +15,7 @@ export default function ForDonorsPage() {
       <section className="relative w-full overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/img/find_donor.webp"
+            src="/images/clinical_donor_hero.jpg"
             alt="Gamete Donation in India - Mediyaz ART Bank"
             fill
             priority
@@ -49,7 +49,7 @@ export default function ForDonorsPage() {
             <div className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-[#edf3f1] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
               <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-md">
                 <Image
-                  src="/img/find_donor_1.webp"
+                  src="/img/about_4.webp"
                   alt="Start Donor Application"
                   fill
                   className="object-cover"
@@ -195,7 +195,7 @@ export default function ForDonorsPage() {
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
               <div className="relative h-44 w-full bg-[#1d3840]">
                 <Image
-                  src="/img/find_donor_1.png"
+                  src="/images/hero_bg.png"
                   alt="Apply as a Voluntary Donor"
                   fill
                   className="object-cover"
