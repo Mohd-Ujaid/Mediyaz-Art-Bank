@@ -42,11 +42,11 @@ const nextConfig: NextConfig = {
   async headers() {
     const cspHeader = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://mediyazartbank.com https://ik.imagekit.io https://images.unsplash.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "connect-src 'self' https://mediyazartbank.com https://ik.imagekit.io https://*.imagekit.io",
+      "connect-src 'self' https://mediyazartbank.com https://ik.imagekit.io https://*.imagekit.io https://va.vercel-scripts.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
