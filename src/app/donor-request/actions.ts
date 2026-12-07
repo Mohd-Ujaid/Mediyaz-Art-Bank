@@ -22,7 +22,7 @@ export async function submitDonorRequestAction(formData: FormData) {
     }
 
     // Rate Limit: Max 6 requests per 10 minutes per IP
-    const rateCheck = checkRateLimit(`donor_request_${ipAddress}`, 6, 10 * 60 * 1000);
+    const rateCheck = await checkRateLimit(`donor_request_${ipAddress}`, 6, 10 * 60 * 1000);
     if (!rateCheck.success) {
       const waitMinutes = Math.ceil((rateCheck.resetTime - Date.now()) / (60 * 1000));
       return {

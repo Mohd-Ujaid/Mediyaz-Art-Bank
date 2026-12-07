@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     // Rate Limit: Max 20 uploads per 10 minutes per IP
     const clientIp = reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() || reqHeaders.get("x-real-ip") || "127.0.0.1";
     const { checkRateLimit } = await import("@/lib/rate-limiter");
-    const rateCheck = checkRateLimit(`upload_${clientIp}`, 20, 10 * 60 * 1000);
+    const rateCheck = await checkRateLimit(`upload_${clientIp}`, 20, 10 * 60 * 1000);
     if (!rateCheck.success) {
       return NextResponse.json(
         { success: false, error: "Too many file upload requests. Please wait a few minutes before trying again." },
@@ -63,6 +63,33 @@ export async function POST(req: Request) {
     // Security: MIME type check
     if (!ALLOWED_MIME_TYPES.includes(fileMetadata.type)) {
       return NextResponse.json({ success: false, error: "Forbidden file type. Only PDF and JPG/PNG images are allowed." }, { status: 400 });
+    }
+
+    // Security: Magic-byte verification to prevent MIME spoofing (e.g. HTML/SVG disguised as PNG/PDF)
+    const buf = fileMetadata.buffer;
+    const isPdfMagic = buf.length >= 4 && buf.subarray(0, 4).toString("ascii") === "%PDF";
+    const isPngMagic =
+      buf.length >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a;
+    const isJpegMagic = buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+
+    const validMagic =
+      (fileMetadata.type === "application/pdf" && isPdfMagic) ||
+      (fileMetadata.type === "image/png" && isPngMagic) ||
+      ((fileMetadata.type === "image/jpeg" || fileMetadata.type === "image/jpg") && isJpegMagic);
+
+    if (!validMagic) {
+      return NextResponse.json(
+        { success: false, error: "File contents do not match the declared PDF/JPG/PNG format." },
+        { status: 400 }
+      );
     }
 
     const { randomBytes } = await import("crypto");

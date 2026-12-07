@@ -32,7 +32,7 @@ export async function submitClinicPartnershipAction(
     }
 
     // Rate Limit: Max 5 partnership submissions per 10 minutes per IP
-    const rateCheck = checkRateLimit(`clinic_${ipAddress}`, 5, 10 * 60 * 1000);
+    const rateCheck = await checkRateLimit(`clinic_${ipAddress}`, 5, 10 * 60 * 1000);
     if (!rateCheck.success) {
       const waitMinutes = Math.ceil((rateCheck.resetTime - Date.now()) / (60 * 1000));
       return {

@@ -1,4 +1,4 @@
-import FindDonorPage from "../page";
+import { DonorCatalogPageShell } from "@/features/donor-catalog/components/DonorCatalogPageShell";
 
 export default async function AspiringParentsDonorTypePage({
   params,
@@ -9,5 +9,5 @@ export default async function AspiringParentsDonorTypePage({
   const initialType =
     resolved.type === "sperm" ? "sperm" : resolved.type === "egg" ? "egg" : "all";
 
-  return <FindDonorPage initialGameteType={initialType} />;
+  return <DonorCatalogPageShell initialGameteType={initialType} />;
 }

@@ -297,7 +297,7 @@ const SpermDonorRegistrationSchema = new Schema<ISpermDonorRegistration>(
     },
 
     labReports: {
-      viralMarkers: [fileRefSubSchema],
+      viralMarkers: { type: Schema.Types.Mixed },
       bloodReport: fileRefSubSchema,
       otherReports: [fileRefSubSchema],
     },
@@ -315,6 +315,15 @@ const SpermDonorRegistrationSchema = new Schema<ISpermDonorRegistration>(
       relationship: { type: String, default: "" },
       phoneNumber: { type: String, default: "" },
       address: { type: String, default: "" },
+    },
+
+    bankDetails: {
+      accountHolderName: { type: String, default: "" },
+      bankName: { type: String, default: "" },
+      branch: { type: String, default: "" },
+      ifscCode: { type: String, default: "" },
+      accountNumber: { type: String, default: "" },
+      upiId: { type: String, default: "" },
     },
 
     consent: {
@@ -383,6 +392,9 @@ SpermDonorRegistrationSchema.index({ "contactInfo.mobileNumber": 1 });
 SpermDonorRegistrationSchema.index({ status: 1 });
 SpermDonorRegistrationSchema.index({ "contactInfo.emailAddress": 1 });
 SpermDonorRegistrationSchema.index({ createdAt: -1 });
+SpermDonorRegistrationSchema.index({ status: 1, createdAt: -1 });
+SpermDonorRegistrationSchema.index({ assignedHospital: 1 });
+SpermDonorRegistrationSchema.index({ agentId: 1 }, { sparse: true });
 
 export const SpermDonorRegistration =
   mongoose.models?.SpermDonorRegistration ||

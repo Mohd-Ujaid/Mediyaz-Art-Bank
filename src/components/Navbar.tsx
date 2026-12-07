@@ -133,7 +133,12 @@ const Navbar = () => {
       {/* Top Announcement Bar */}
       <div className="bg-[#1b4c54] text-white py-2 px-4 text-xs sm:text-sm text-center font-medium tracking-wide flex items-center justify-center gap-2">
         <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-        <p className="truncate sm:overflow-visible">Mediyaz ART Bank — Registered ART Bank under the Assisted Reproductive Technology (Regulation) Act, 2021</p>
+        <p className="truncate sm:overflow-visible">
+          <span className="sm:hidden">Registered ART Bank — ART Act, 2021</span>
+          <span className="hidden sm:inline">
+            Mediyaz ART Bank — Registered ART Bank under the Assisted Reproductive Technology (Regulation) Act, 2021
+          </span>
+        </p>
       </div>
 
       <nav className="mx-auto flex max-w-[1920px] items-center lg:items-start justify-between px-6 lg:px-12 py-3 lg:py-4">
@@ -161,7 +166,7 @@ const Navbar = () => {
           {!mobileMenuOpen && (
             <Link
               href="/donors"
-              className="rounded-full bg-[#ff7468] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#ff5d50] transition-colors"
+              className="rounded-full bg-[#ff7468] min-h-[44px] px-4 inline-flex items-center justify-center text-xs font-bold text-white shadow-xs hover:bg-[#ff5d50] transition-colors"
             >
               Donors
             </Link>
@@ -169,7 +174,7 @@ const Navbar = () => {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#173d45] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#285b63] focus-visible:outline-none transition-colors cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#173d45] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#285b63] focus-visible:outline-none transition-colors cursor-pointer"
             aria-label="Toggle Navigation Menu"
             aria-expanded={mobileMenuOpen}
           >

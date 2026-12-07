@@ -3,9 +3,21 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { EggDonorRegistration } from "@/models/EggDonorRegistration";
 import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { PreviousDonor } from "@/models/PreviousDonor";
+import { headers } from "next/headers";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 
 export async function POST(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`aadhaar_check_${clientIp}`, 10, 10 * 60 * 1000);
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        { exists: false, eligible: false, error: "Too many verification attempts. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
     await connectToDatabase();
     const { aadhaar } = await req.json();
 

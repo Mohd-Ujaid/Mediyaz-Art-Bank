@@ -333,7 +333,7 @@ export default function ContactPage() {
                     type="submit"
                     disabled={isSubmitting}
                     aria-busy={isSubmitting}
-                    className="inline-flex min-w-[160px] items-center justify-center gap-2 rounded-xl bg-[#ff7468] px-8 py-3 text-xs font-bold text-white shadow-xs transition duration-200 hover:bg-[#ff5242] active:scale-[0.98] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[#285b63] focus-visible:outline-none cursor-pointer"
+                    className="inline-flex min-w-[160px] min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#ff7468] px-8 py-3 text-xs font-bold text-white shadow-xs transition duration-200 hover:bg-[#ff5242] active:scale-[0.98] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[#285b63] focus-visible:outline-none cursor-pointer"
                   >
                     {isSubmitting ? (
                       <>
@@ -357,7 +357,7 @@ export default function ContactPage() {
                 Call +91 9667780807
               </p>
               <p className="text-xs text-[#777] mt-1">
-                Available Monday – Saturday, 9:00 AM – 6:00 PM IST
+                Available Monday – Saturday, 9:00 AM – 7:00 PM IST
               </p>
             </div>
           </div>
@@ -392,7 +392,7 @@ export default function ContactPage() {
               </p>
               <a
                 href="tel:+919667780807"
-                className="mt-4 inline-block w-full rounded-xl bg-[#ff7468] py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#ff5242]"
+                className="mt-4 min-h-[44px] inline-flex items-center justify-center w-full rounded-xl bg-[#ff7468] py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#ff5242]"
               >
                 Call +91 9667780807
               </a>

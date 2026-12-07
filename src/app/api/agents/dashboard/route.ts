@@ -41,15 +41,19 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: "Refer Partner account not found." }, { status: 404 });
     }
 
+    const safeCode = escapeRegex(agent.agentCode);
+    const safeReferName = agent.referName ? escapeRegex(agent.referName) : null;
+    const safeFullName = agent.fullName ? escapeRegex(agent.fullName) : null;
+
     const agentFilter = {
       $or: [
-        { agentCode: new RegExp(`^${agent.agentCode}$`, "i") },
-        ...(agent.referName ? [{ agentCode: new RegExp(`^${agent.referName}$`, "i") }] : []),
+        { agentCode: new RegExp(`^${safeCode}$`, "i") },
+        ...(safeReferName ? [{ agentCode: new RegExp(`^${safeReferName}$`, "i") }] : []),
         { agentId: agent._id },
-        { "referral.patientOrDonorId": new RegExp(`^${agent.agentCode}$`, "i") },
-        ...(agent.referName ? [{ "referral.patientOrDonorId": new RegExp(`^${agent.referName}$`, "i") }] : []),
-        { "referral.otherSourceDetails": new RegExp(agent.agentCode, "i") },
-        ...(agent.fullName ? [{ "referral.patientOrDonorId": new RegExp(`^${agent.fullName}$`, "i") }] : []),
+        { "referral.patientOrDonorId": new RegExp(`^${safeCode}$`, "i") },
+        ...(safeReferName ? [{ "referral.patientOrDonorId": new RegExp(`^${safeReferName}$`, "i") }] : []),
+        { "referral.otherSourceDetails": new RegExp(safeCode, "i") },
+        ...(safeFullName ? [{ "referral.patientOrDonorId": new RegExp(`^${safeFullName}$`, "i") }] : []),
       ]
     };
 

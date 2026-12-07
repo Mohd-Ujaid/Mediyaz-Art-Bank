@@ -22,7 +22,7 @@ const ClinicsPage = () => {
             className="object-cover object-center"
             sizes="100vw"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/80 via-white/45 to-white/70" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/92 via-white/80 to-white/90" />
         </div>
 
         <div className="relative z-1 mx-auto w-full max-w-[1480px] px-6 pt-8 pb-10 sm:px-8 sm:pt-12 sm:pb-12 md:px-10 md:pt-16 md:pb-14 lg:px-16">
@@ -112,13 +112,13 @@ const ClinicsPage = () => {
               <div className="mt-6 flex flex-wrap gap-4">
                 <Link
                   href="/clinics/become-partners"
-                  className="rounded-xl bg-[#ff7468] px-6 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#ff5242]"
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#ff7468] px-6 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#ff5242]"
                 >
                   Partner With Us
                 </Link>
                 <Link
                   href="/contacts"
-                  className="rounded-xl bg-white/15 border border-white/30 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/25"
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white/15 border border-white/30 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/25"
                 >
                   Contact Clinical Coordinator
                 </Link>
@@ -132,11 +132,11 @@ const ClinicsPage = () => {
               <h3 className="text-lg font-bold text-[#285b63] font-serif mb-4">
                 Clinic Resources
               </h3>
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-1 text-sm">
                 <li>
                   <Link
                     href="/clinics/become-partners"
-                    className="block py-1 text-[#285d64] hover:text-[#ff7468] font-medium"
+                    className="min-h-[44px] flex items-center py-2 text-[#285d64] hover:text-[#ff7468] font-medium"
                   >
                     → Clinic Partnership Agreement
                   </Link>
@@ -144,7 +144,7 @@ const ClinicsPage = () => {
                 <li>
                   <Link
                     href="/aspiring-parents/donors"
-                    className="block py-1 text-[#285d64] hover:text-[#ff7468] font-medium"
+                    className="min-h-[44px] flex items-center py-2 text-[#285d64] hover:text-[#ff7468] font-medium"
                   >
                     → Donor Screening Process
                   </Link>
@@ -152,7 +152,7 @@ const ClinicsPage = () => {
                 <li>
                   <Link
                     href="/aspiring-parents/genetic-screening"
-                    className="block py-1 text-[#285d64] hover:text-[#ff7468] font-medium"
+                    className="min-h-[44px] flex items-center py-2 text-[#285d64] hover:text-[#ff7468] font-medium"
                   >
                     → Genetic &amp; Diagnostic Panels
                   </Link>
@@ -160,7 +160,7 @@ const ClinicsPage = () => {
                 <li>
                   <Link
                     href="/aspiring-parents/assurance-programs"
-                    className="block py-1 text-[#285d64] hover:text-[#ff7468] font-medium"
+                    className="min-h-[44px] flex items-center py-2 text-[#285d64] hover:text-[#ff7468] font-medium"
                   >
                     → Cryo-Viability Standards
                   </Link>
@@ -177,7 +177,7 @@ const ClinicsPage = () => {
               </p>
               <a
                 href="tel:+919667780807"
-                className="mt-3 block font-bold text-base text-[#285d64]"
+                className="mt-3 min-h-[44px] inline-flex items-center justify-center font-bold text-base text-[#285d64]"
               >
                 +91 9667780807
               </a>

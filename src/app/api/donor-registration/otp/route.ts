@@ -6,6 +6,8 @@ import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { PreviousDonor } from "@/models/PreviousDonor";
 import { VerificationOtp } from "@/models/VerificationOtp";
 import { sendTwilioWhatsApp } from "@/features/twilio/services/twilio.service";
+import { headers } from "next/headers";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 
 // --- Rate Limit Configuration (Handled directly by Next.js) ---
 const MAX_SEND_ATTEMPTS = 3;      // Max OTP sends per 10 minutes per phone number
@@ -13,6 +15,16 @@ const MAX_VERIFY_ATTEMPTS = 5;    // Max wrong guesses before OTP is invalidated
 
 export async function POST(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const ipRate = await checkRateLimit(`otp_ip_${clientIp}`, 12, 10 * 60 * 1000);
+    if (!ipRate.success) {
+      return NextResponse.json(
+        { success: false, error: "Too many OTP requests from this network. Please wait 10 minutes before trying again." },
+        { status: 429 }
+      );
+    }
+
     await connectToDatabase();
     const body = await req.json();
     const { action, phone, aadhaar, email, otp, registrationId, donorType } = body;
@@ -54,7 +66,7 @@ export async function POST(req: Request) {
       });
       if (previousDonorMatch) {
         const isAadhaarMatch = previousDonorMatch.personalInfo?.aadhaarNumber === cleanAadhaar;
-        const matchedField = isAadhaarMatch ? `Aadhaar number (${cleanAadhaar})` : `Mobile number (+91 ${cleanPhone})`;
+        const matchedField = isAadhaarMatch ? "Aadhaar number" : "Mobile number";
         return NextResponse.json({
           success: false,
           error: `This ${matchedField} is already registered in our records. Under ART Act regulations, repeat/duplicate registrations are strictly prohibited.`
@@ -101,11 +113,11 @@ export async function POST(req: Request) {
         if (duplicate) {
           let matchedField = "credentials";
           if (duplicate.personalInfo?.aadhaarNumber === cleanAadhaar) {
-            matchedField = `Aadhaar number (${cleanAadhaar})`;
+            matchedField = "Aadhaar number";
           } else if (duplicate.contactInfo?.mobileNumber === cleanPhone) {
-            matchedField = `Mobile number (+91 ${cleanPhone})`;
+            matchedField = "Mobile number";
           } else if (cleanEmail && duplicate.contactInfo?.emailAddress?.toLowerCase() === cleanEmail) {
-            matchedField = `Email address (${cleanEmail})`;
+            matchedField = "Email address";
           }
 
           return NextResponse.json({
@@ -178,16 +190,8 @@ export async function POST(req: Request) {
         }, { status: 500 });
       }
 
-      // Print OTP in server console in development mode
       if (process.env.NODE_ENV !== "production") {
-        console.log(`\n======================================================`);
-        console.log(`[NEXT.JS WHATSAPP OTP DISPATCH SUCCESS]`);
-        console.log(`Phone:      +91 ${cleanPhone}`);
-        console.log(`Aadhaar:    ${cleanAadhaar}`);
-        console.log(`OTP Code:   ${otpCode}`);
-        console.log(`Attempts:   ${existingOtp ? existingOtp.sendAttempts : 1}/${MAX_SEND_ATTEMPTS}`);
-        console.log(`Twilio SID: ${waResult.messageSid}`);
-        console.log(`======================================================\n`);
+        console.info(`[DEV WHATSAPP OTP DISPATCH] Twilio SID: ${waResult.messageSid}`);
       }
 
       return NextResponse.json({

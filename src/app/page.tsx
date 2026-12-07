@@ -102,7 +102,7 @@ export default async function HomePage() {
         </div>
         
         {/* Refined gradient scrim for optimal contrast and warmth */}
-        <div className="fixed inset-0 z-[-1] bg-gradient-to-b from-white/40 via-white/10 to-black/25 pointer-events-none" />
+        <div className="fixed inset-0 z-[-1] bg-gradient-to-br from-white/85 via-white/50 to-black/25 pointer-events-none" />
 
         <div className="relative z-2 max-w-[92.5rem] mx-auto px-6 sm:px-10 pt-28 sm:pt-36 lg:pt-44">
           
@@ -156,13 +156,13 @@ export default async function HomePage() {
               <div className="flex gap-2.5 sm:gap-3 items-center justify-center pt-2">
                 <Link
                   href="/aspiring-parents/donors"
-                  className="flex-1 py-2.5 px-3 text-white bg-[#ff6b59] hover:bg-[#ff5242] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-white bg-[#ff6b59] hover:bg-[#ff5242] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
                   Find Your Donor
                 </Link>
                 <Link
                   href="/aspiring-parents"
-                  className="flex-1 py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
                   Learn More
                 </Link>
@@ -199,13 +199,13 @@ export default async function HomePage() {
               <div className="flex gap-2.5 sm:gap-3 items-center justify-center pt-2">
                 <Link
                   href="/register"
-                  className="flex-1 py-2.5 px-3 text-[#1d3840] bg-[#e3c582] hover:bg-[#d8b870] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-[#1d3840] bg-[#e3c582] hover:bg-[#d8b870] text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
                   Become a Donor
                 </Link>
                 <Link
                   href="/for-donors"
-                  className="flex-1 py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center py-2.5 px-3 text-[#1d3840] bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm text-center font-bold rounded-xl shadow-xs transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-95"
                 >
                   Learn More
                 </Link>
@@ -377,16 +377,16 @@ export default async function HomePage() {
                 </p>
               </div>
 
-              <div className="mt-8 flex items-center gap-4">
+              <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href="/aspiring-parents"
-                  className={`text-white inline-flex items-center justify-center text-xs sm:text-sm rounded-xl font-bold tracking-wide px-7 py-3 bg-[#ff6b59] transition duration-200 hover:bg-[#ff5242] shadow-xs hover:shadow-md active:scale-95 ${montserrat.className}`}
+                  className={`min-h-[44px] text-white inline-flex items-center justify-center text-xs sm:text-sm rounded-xl font-bold tracking-wide px-7 py-3 bg-[#ff6b59] transition duration-200 hover:bg-[#ff5242] shadow-xs hover:shadow-md active:scale-95 ${montserrat.className}`}
                 >
                   Learn More
                 </Link>
                 <Link
                   href="/compliance"
-                  className="text-xs font-bold text-[#1d3840] hover:text-[#285b63] transition-colors"
+                  className="min-h-[44px] inline-flex items-center text-xs font-bold text-[#1d3840] hover:text-[#285b63] transition-colors py-2"
                 >
                   Review Cold-Chain Protocols &rarr;
                 </Link>
@@ -503,7 +503,7 @@ export default async function HomePage() {
             <div className="flex justify-center md:justify-start pt-12 sm:pt-14 relative max-w-[80rem] mx-auto">
               <Link
                 href="/aspiring-parents"
-                className="text-[#1d3840] font-bold text-sm sm:text-base underline underline-offset-4 hover:text-[#ff7468] transition inline-flex items-center gap-1.5"
+                className="min-h-[44px] py-2 text-[#1d3840] font-bold text-sm sm:text-base underline underline-offset-4 hover:text-[#ff7468] transition inline-flex items-center gap-1.5"
               >
                 Learn more about donor gamete access →
               </Link>
@@ -570,9 +570,9 @@ export default async function HomePage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-end">
+                  <div className="mt-5 pt-2 border-t border-slate-100 flex items-center justify-end">
                     <Link
-                      className="inline-flex items-center text-xs font-bold text-[#ff7664] hover:text-[#ff5242] transition gap-1 group-hover:translate-x-1 duration-200"
+                      className="min-h-[44px] px-2 inline-flex items-center text-xs font-bold text-[#ff7664] hover:text-[#ff5242] transition gap-1 group-hover:translate-x-1 duration-200"
                       href={`/blogs/${article.slug}`}
                     >
                       Read article <ArrowRight className="w-3.5 h-3.5" />

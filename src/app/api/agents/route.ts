@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Agent } from "@/models/Agent";
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 // Helper to generate unique Refer Name based on partner's name
 async function generateUniqueReferName(fullName: string, customReferName?: string): Promise<string> {
@@ -48,19 +54,27 @@ async function generateUniqueReferName(fullName: string, customReferName?: strin
 // GET: Lookup or verify an agent by Refer Name, code, or phone
 export async function GET(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`agents_lookup_${clientIp}`, 30, 10 * 60 * 1000);
+    if (!rateCheck.success) {
+      return NextResponse.json({ success: false, error: "Too many lookup requests. Please wait a moment." }, { status: 429 });
+    }
+
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
     const code = searchParams.get("code")?.trim().toUpperCase();
     const phone = searchParams.get("phone")?.trim();
 
     if (code) {
+      const safeCode = escapeRegex(code);
       const agent = await Agent.findOne({
         $or: [
           { referName: code },
           { agentCode: code },
-          { referName: new RegExp(`^${code}$`, "i") },
-          { agentCode: new RegExp(`^${code}$`, "i") },
-          { fullName: new RegExp(`^${code}$`, "i") }
+          { referName: new RegExp(`^${safeCode}$`, "i") },
+          { agentCode: new RegExp(`^${safeCode}$`, "i") },
+          { fullName: new RegExp(`^${safeCode}$`, "i") }
         ],
         status: "ACTIVE"
       })
@@ -106,6 +120,13 @@ export async function GET(req: Request) {
 // POST: Register a new refer partner and assign unique Refer Name
 export async function POST(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`agents_register_${clientIp}`, 5, 15 * 60 * 1000);
+    if (!rateCheck.success) {
+      return NextResponse.json({ success: false, error: "Too many registration attempts. Please try again later." }, { status: 429 });
+    }
+
     await connectToDatabase();
     const body = await req.json();
     const { fullName, mobileNumber, email, agencyName, city, state, password, bankDetails, referName: customReferName } = body;
@@ -118,6 +139,13 @@ export async function POST(req: Request) {
     }
 
     const cleanPhone = mobileNumber.replace(/[^0-9]/g, "").slice(-10);
+
+    if (!password || password.trim().length < 6) {
+      return NextResponse.json(
+        { success: false, error: "A password of at least 6 characters is required." },
+        { status: 400 }
+      );
+    }
 
     // Check if agent already exists
     const existing = await Agent.findOne({

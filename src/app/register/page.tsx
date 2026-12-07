@@ -99,7 +99,7 @@ function RegisterContent() {
           <div className="pt-6">
             <Link
               href="/register/egg"
-              className="w-full flex items-center justify-center gap-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs py-3 px-6 rounded-xl transition shadow-sm"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs py-3 px-6 rounded-xl transition shadow-sm"
             >
               Start Egg Donor Registration <ArrowRight className="w-4 h-4" />
             </Link>
@@ -139,7 +139,7 @@ function RegisterContent() {
           <div className="pt-6">
             <Link
               href="/register/sperm"
-              className="w-full flex items-center justify-center gap-2 bg-[#285b63] hover:bg-[#1d464d] text-white font-bold text-xs py-3 px-6 rounded-xl transition"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-[#285b63] hover:bg-[#1d464d] text-white font-bold text-xs py-3 px-6 rounded-xl transition"
             >
               Start Sperm Donor Registration <ArrowRight className="w-4 h-4" />
             </Link>

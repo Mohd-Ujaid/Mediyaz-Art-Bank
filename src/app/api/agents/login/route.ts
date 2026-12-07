@@ -3,6 +3,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Agent } from "@/models/Agent";
 import bcrypt from "bcryptjs";
 import { signPartnerToken } from "@/lib/partner-auth";
+import { headers } from "next/headers";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -10,6 +12,16 @@ function escapeRegex(str: string): string {
 
 export async function POST(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`partner_login_${clientIp}`, 10, 15 * 60 * 1000);
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        { success: false, error: "Too many login attempts. Please wait 15 minutes before trying again." },
+        { status: 429 }
+      );
+    }
+
     await connectToDatabase();
     const body = await req.json();
     const { identifier, password } = body;
@@ -57,28 +69,30 @@ export async function POST(req: Request) {
       );
     }
 
-    // Check password if set on account
-    if (agent.password) {
-      if (!password?.trim()) {
-        return NextResponse.json(
-          { success: false, error: "Please enter your password to sign in." },
-          { status: 400 }
-        );
-      }
+    // Require password verification; legacy accounts without password cannot bypass auth
+    if (!agent.password) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password not configured for this partner account. Please contact clinic support to initialize your password.",
+        },
+        { status: 403 }
+      );
+    }
 
-      const isMatch = await bcrypt.compare(password.trim(), agent.password);
-      if (!isMatch) {
-        return NextResponse.json(
-          { success: false, error: "Incorrect password. Please verify and try again." },
-          { status: 401 }
-        );
-      }
-    } else {
-      // Legacy account without password: if password supplied now, set it for future logins
-      if (password && password.trim().length >= 6) {
-        agent.password = await bcrypt.hash(password.trim(), 10);
-        await agent.save();
-      }
+    if (!password?.trim()) {
+      return NextResponse.json(
+        { success: false, error: "Please enter your password to sign in." },
+        { status: 400 }
+      );
+    }
+
+    const isMatch = await bcrypt.compare(password.trim(), agent.password);
+    if (!isMatch) {
+      return NextResponse.json(
+        { success: false, error: "Incorrect password. Please verify and try again." },
+        { status: 401 }
+      );
     }
 
     const sanitizedAgent = agent.toObject ? agent.toObject() : { ...agent };

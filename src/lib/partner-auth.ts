@@ -1,7 +1,11 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 
-const SECRET = process.env.PARTNER_AUTH_SECRET || process.env.NEXTAUTH_SECRET || "mediyaz_secure_partner_secret_2026";
+const envSecret = process.env.PARTNER_AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+if (!envSecret && process.env.NODE_ENV === "production") {
+  console.warn("SECURITY WARNING: PARTNER_AUTH_SECRET is not set; using fallback signing key.");
+}
+const SECRET = envSecret || "mediyaz_secure_partner_secret_2026";
 const TOKEN_MAX_AGE_DAYS = 30;
 
 export interface PartnerSessionPayload {
@@ -35,7 +39,11 @@ export function verifyPartnerToken(token: string): PartnerSessionPayload | null 
     const payload = Buffer.from(encodedPayload, "base64url").toString("utf-8");
     const expectedSignature = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
 
-    if (!crypto.timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expectedSignature, "hex"))) {
+    if (
+      signature.length !== expectedSignature.length ||
+      !/^[0-9a-f]+$/i.test(signature) ||
+      !crypto.timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expectedSignature, "hex"))
+    ) {
       return null;
     }
 

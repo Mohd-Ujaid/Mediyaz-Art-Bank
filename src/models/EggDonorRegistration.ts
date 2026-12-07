@@ -258,7 +258,7 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
     },
 
     labReports: {
-      viralMarkers: [fileRefSubSchema],
+      viralMarkers: { type: Schema.Types.Mixed },
       bloodReport: fileRefSubSchema,
       otherReports: [fileRefSubSchema],
     },
@@ -346,6 +346,9 @@ EggDonorRegistrationSchema.index({ "contactInfo.mobileNumber": 1 });
 EggDonorRegistrationSchema.index({ status: 1 });
 EggDonorRegistrationSchema.index({ "contactInfo.emailAddress": 1 });
 EggDonorRegistrationSchema.index({ createdAt: -1 });
+EggDonorRegistrationSchema.index({ status: 1, createdAt: -1 });
+EggDonorRegistrationSchema.index({ assignedHospital: 1 });
+EggDonorRegistrationSchema.index({ agentId: 1 }, { sparse: true });
 
 export const EggDonorRegistration =
   mongoose.models?.EggDonorRegistration ||
