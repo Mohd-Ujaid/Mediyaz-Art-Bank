@@ -4,6 +4,7 @@ import { Agent } from "@/models/Agent";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+import { signPartnerToken } from "@/lib/partner-auth";
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -113,7 +114,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: false, error: "Refer Name or phone is required." }, { status: 400 });
   } catch (error: any) {
     console.error("[AGENTS API GET ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to lookup partner." }, { status: 500 });
   }
 }
 
@@ -129,20 +130,20 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { fullName, mobileNumber, email, agencyName, city, state, password, bankDetails, referName: customReferName } = body;
+    const { fullName, mobileNumber, email, agencyName, city, state, password, bankDetails, referName: customReferName } = body || {};
 
-    if (!fullName?.trim()) {
+    if (typeof fullName !== "string" || !fullName.trim()) {
       return NextResponse.json({ success: false, error: "Full Name is required." }, { status: 400 });
     }
-    if (!mobileNumber?.trim() || mobileNumber.replace(/[^0-9]/g, "").length < 10) {
+    if (typeof mobileNumber !== "string" || !mobileNumber.trim() || mobileNumber.replace(/[^0-9]/g, "").length < 10) {
       return NextResponse.json({ success: false, error: "A valid 10-digit mobile number is required." }, { status: 400 });
     }
 
     const cleanPhone = mobileNumber.replace(/[^0-9]/g, "").slice(-10);
 
-    if (!password || password.trim().length < 6) {
+    if (typeof password !== "string" || password.trim().length < 8) {
       return NextResponse.json(
-        { success: false, error: "A password of at least 6 characters is required." },
+        { success: false, error: "A password of at least 8 characters is required." },
         { status: 400 }
       );
     }
@@ -153,36 +154,36 @@ export async function POST(req: Request) {
         { mobileNumber: cleanPhone },
         { mobileNumber: `+91${cleanPhone}` }
       ]
-    });
+    }).select("_id").lean();
 
     if (existing) {
-      const sanitizedExisting = existing.toObject ? existing.toObject() : { ...existing };
-      delete sanitizedExisting.password;
-      const refName = existing.referName || existing.agentCode;
-      return NextResponse.json({
-        success: true,
-        alreadyRegistered: true,
-        message: `You are already registered with Refer Name: ${refName}. Please sign in to access your partner dashboard.`,
-        agent: sanitizedExisting
-      });
+      return NextResponse.json(
+        {
+          success: false,
+          alreadyRegistered: true,
+          error: "An account with this mobile number is already registered. Please sign in to access your partner dashboard.",
+        },
+        { status: 409 }
+      );
     }
 
-    const assignedReferName = await generateUniqueReferName(fullName, customReferName);
+    const safeCustomReferName = typeof customReferName === "string" ? customReferName : undefined;
+    const assignedReferName = await generateUniqueReferName(fullName, safeCustomReferName);
 
-    let hashedPassword = "";
-    if (password && password.trim()) {
-      hashedPassword = await bcrypt.hash(password.trim(), 10);
-    }
+    const hashedPassword = await bcrypt.hash(password.trim(), 10);
+
+    const safeStr = (val: unknown) => (typeof val === "string" ? val.trim() : "");
+    const safeBank = bankDetails && typeof bankDetails === "object" ? bankDetails : {};
 
     const newAgent = await Agent.create({
       agentCode: assignedReferName,
       referName: assignedReferName,
       fullName: fullName.trim(),
       mobileNumber: cleanPhone,
-      email: email?.trim().toLowerCase() || "",
-      agencyName: agencyName?.trim() || "",
-      city: city?.trim() || "",
-      state: state?.trim() || "",
+      email: safeStr(email).toLowerCase(),
+      agencyName: safeStr(agencyName),
+      city: safeStr(city),
+      state: safeStr(state),
       password: hashedPassword,
       status: "ACTIVE",
       commissionRates: {
@@ -190,11 +191,11 @@ export async function POST(req: Request) {
         spermDonorCommission: 0, // Clinic only rewards for egg donor referrals
       },
       bankDetails: {
-        accountHolderName: bankDetails?.accountHolderName?.trim() || fullName.trim(),
-        bankName: bankDetails?.bankName?.trim() || "",
-        accountNumber: bankDetails?.accountNumber?.trim() || "",
-        ifscCode: bankDetails?.ifscCode?.trim().toUpperCase() || "",
-        upiId: bankDetails?.upiId?.trim() || "",
+        accountHolderName: safeStr(safeBank.accountHolderName) || fullName.trim(),
+        bankName: safeStr(safeBank.bankName),
+        accountNumber: safeStr(safeBank.accountNumber),
+        ifscCode: safeStr(safeBank.ifscCode).toUpperCase(),
+        upiId: safeStr(safeBank.upiId),
       },
       stats: {
         totalEggDonors: 0,
@@ -209,13 +210,33 @@ export async function POST(req: Request) {
     const sanitizedNewAgent = newAgent.toObject ? newAgent.toObject() : { ...newAgent };
     delete sanitizedNewAgent.password;
 
-    return NextResponse.json({
+    const token = signPartnerToken(assignedReferName);
+
+    const response = NextResponse.json({
       success: true,
       message: `Refer Partner registered successfully. Your Refer Name is ${assignedReferName}`,
       agent: sanitizedNewAgent
     }, { status: 201 });
+
+    response.cookies.set("mediyaz_partner_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30,
+      path: "/",
+    });
+
+    response.cookies.set("mediyaz_partner_code", assignedReferName, {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30,
+      path: "/",
+    });
+
+    return response;
   } catch (error: any) {
     console.error("[AGENTS API POST ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to register partner account." }, { status: 500 });
   }
 }

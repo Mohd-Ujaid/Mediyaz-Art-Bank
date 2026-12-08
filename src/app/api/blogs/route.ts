@@ -7,50 +7,6 @@ export async function GET(request: NextRequest) {
   try {
     await connectToDatabase();
 
-    // Ensure all defined blog posts exist and have updated WebP assets & author credentials
-    const bulkSyncOps = INITIAL_BLOG_POSTS.map((post) => ({
-      updateOne: {
-        filter: { slug: post.slug },
-        update: {
-          $set: {
-            coverImage: post.coverImage,
-            image: post.coverImage,
-            author: {
-              name: "Mediyaz ART Bank",
-              role: "Clinical Editorial Board",
-              avatar: "/img/logo.webp",
-            },
-          },
-          $setOnInsert: {
-            title: post.title,
-            slug: post.slug,
-            category: post.category,
-            readTime: post.readTime,
-            excerpt: post.excerpt,
-            tags: post.tags,
-            content: post.content,
-            status: "PUBLISHED",
-            published: true,
-            publishedAt: new Date(post.publishedAt),
-          },
-        },
-        upsert: true,
-      },
-    }));
-    await Blog.bulkWrite(bulkSyncOps);
-
-    // Update all existing records to ensure consistent author credentials
-    await Blog.updateMany(
-      {},
-      {
-        $set: {
-          "author.name": "Mediyaz ART Bank",
-          "author.role": "Clinical Editorial Board",
-          "author.avatar": "/img/logo.webp",
-        },
-      }
-    );
-
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category");
     const search = searchParams.get("search");

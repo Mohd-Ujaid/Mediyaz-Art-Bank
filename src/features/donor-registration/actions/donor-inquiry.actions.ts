@@ -1,12 +1,53 @@
 "use server";
 
+import { z } from "zod";
+import { headers } from "next/headers";
 import { connectToDatabase } from "@/lib/mongodb";
 import { DonorInquiry } from "@/models/DonorInquiry";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { triggerWorkflowNotifications } from "@/features/notifications/services/workflow-notification.service";
+
+const donorInquirySchema = z.object({
+  fullName: z.string().trim().min(2, "Full name is required").max(120),
+  mobileNumber: z
+    .string()
+    .trim()
+    .regex(/^[+\d\s-]{10,16}$/, "Valid mobile number is required"),
+  emailAddress: z.string().trim().email("Valid email address is required").max(160),
+  gender: z.string().trim().min(1, "Gender is required").max(40),
+  dateOfBirth: z.string().trim().min(4, "Date of birth is required").max(40),
+  age: z.union([z.number(), z.string()]).optional(),
+  donationInterest: z.string().trim().min(1, "Donation interest is required").max(40),
+  height: z.union([z.number(), z.string()]).optional(),
+  weight: z.union([z.number(), z.string()]).optional(),
+  hairColor: z.string().trim().max(60).optional(),
+  eyeColor: z.string().trim().max(60).optional(),
+  skinTone: z.string().trim().max(60).optional(),
+  city: z.string().trim().min(2, "City is required").max(80),
+  state: z.string().trim().min(2, "State is required").max(80),
+  country: z.string().trim().max(80).optional(),
+  preferredContactTime: z.string().trim().min(1, "Preferred contact time is required").max(80),
+  message: z.string().trim().max(2000).optional(),
+  consent: z.literal(true, { message: "Consent is required." }),
+});
 
 export async function submitDonorInquiryAction(formData: any) {
   try {
-    await connectToDatabase();
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`donor_inquiry_${clientIp}`, 5, 15 * 60 * 1000);
+    if (!rateCheck.success) {
+      return {
+        success: false,
+        error: "Too many inquiry submissions. Please wait 15 minutes before trying again.",
+      };
+    }
+
+    const parsed = donorInquirySchema.safeParse(formData);
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message || "Please fill in all required fields and accept the consent.";
+      return { success: false, error: firstError };
+    }
 
     const {
       fullName,
@@ -27,22 +68,24 @@ export async function submitDonorInquiryAction(formData: any) {
       preferredContactTime,
       message,
       consent,
-    } = formData;
+    } = parsed.data;
 
-    if (!fullName || !mobileNumber || !emailAddress || !gender || !dateOfBirth || !donationInterest || !city || !state || !preferredContactTime || !consent) {
-      throw new Error("Please fill in all required fields and accept the consent.");
-    }
+    const parsedAge = age !== undefined && age !== "" ? Number(age) : undefined;
+    const parsedHeight = height !== undefined && height !== "" ? Number(height) : undefined;
+    const parsedWeight = weight !== undefined && weight !== "" ? Number(weight) : undefined;
+
+    await connectToDatabase();
 
     const inquiry = await DonorInquiry.create({
       fullName,
       mobileNumber,
-      emailAddress,
+      emailAddress: emailAddress.toLowerCase(),
       gender,
       dateOfBirth,
-      age: age ? Number(age) : undefined,
+      age: parsedAge !== undefined && !Number.isNaN(parsedAge) ? parsedAge : undefined,
       donationInterest,
-      height: height ? Number(height) : undefined,
-      weight: weight ? Number(weight) : undefined,
+      height: parsedHeight !== undefined && !Number.isNaN(parsedHeight) ? parsedHeight : undefined,
+      weight: parsedWeight !== undefined && !Number.isNaN(parsedWeight) ? parsedWeight : undefined,
       hairColor,
       eyeColor,
       skinTone,
@@ -81,7 +124,7 @@ export async function submitDonorInquiryAction(formData: any) {
     try {
       await triggerWorkflowNotifications("inquiry_submitted", fullName, mobileNumber, {
         interest: donationInterest,
-        email: emailAddress,
+        email: emailAddress.toLowerCase(),
         city: city || "N/A",
         state: state || "N/A",
         country: country || "India",
@@ -95,6 +138,6 @@ export async function submitDonorInquiryAction(formData: any) {
     return { success: true, inquiryId: inquiry._id.toString() };
   } catch (error: any) {
     console.error("Donor inquiry action error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to submit inquiry. Please try again later." };
   }
 }

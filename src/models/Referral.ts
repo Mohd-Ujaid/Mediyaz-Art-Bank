@@ -28,7 +28,7 @@ export interface IReferral extends Document {
   referredDonorId?: string; // Filled once registration is approved
   rewardEligible: boolean;
   rewardAmount: number;
-  rewardStatus: "Pending" | "Approved" | "Paid" | "Cancelled";
+  rewardStatus: "Pending" | "Pending Verification" | "Approved" | "Paid" | "Cancelled";
   paymentDate?: Date;
   paymentMethod?: string;
   adminNotes?: string;
@@ -72,7 +72,7 @@ const ReferralSchema = new Schema<IReferral>(
     rewardAmount: { type: Number, default: 0 },
     rewardStatus: {
       type: String,
-      enum: ["Pending", "Approved", "Paid", "Cancelled"],
+      enum: ["Pending", "Pending Verification", "Approved", "Paid", "Cancelled"],
       default: "Pending",
     },
     paymentDate: { type: Date },

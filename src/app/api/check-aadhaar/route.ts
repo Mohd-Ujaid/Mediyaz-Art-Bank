@@ -5,6 +5,7 @@ import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { PreviousDonor } from "@/models/PreviousDonor";
 import { headers } from "next/headers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+import { getDonorSession } from "@/lib/donor-session";
 
 export async function POST(req: Request) {
   try {
@@ -18,12 +19,28 @@ export async function POST(req: Request) {
       );
     }
 
+    const donorSession = await getDonorSession(req);
+    if (!donorSession) {
+      return NextResponse.json(
+        { exists: false, eligible: false, error: "Unauthorized: OTP verification is required." },
+        { status: 401 }
+      );
+    }
+
     await connectToDatabase();
-    const { aadhaar } = await req.json();
+    const body = await req.json();
+    const { aadhaar } = body || {};
 
     const cleanAadhaar = (aadhaar || "").toString().replace(/\D/g, "").trim();
     if (!cleanAadhaar || cleanAadhaar.length !== 12) {
-      return NextResponse.json({ isValid: false, message: "Aadhaar must be 12 digits" });
+      return NextResponse.json({ isValid: false, message: "Aadhaar must be 12 digits" }, { status: 400 });
+    }
+
+    if (!donorSession.aadhaar || donorSession.aadhaar !== cleanAadhaar) {
+      return NextResponse.json(
+        { exists: false, eligible: false, error: "Forbidden: Queried Aadhaar does not match your verified session." },
+        { status: 403 }
+      );
     }
 
     // 1. Check in Previous / Historical Database
@@ -65,6 +82,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ exists: false, eligible: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to check Aadhaar" }, { status: 500 });
+    console.error("[CHECK AADHAAR ERROR]", err);
+    return NextResponse.json({ error: "Failed to check Aadhaar" }, { status: 500 });
   }
 }

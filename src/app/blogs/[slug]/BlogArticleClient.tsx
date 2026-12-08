@@ -145,9 +145,72 @@ export default function BlogArticleClient({ blog, related }: BlogArticleClientPr
     return headings;
   };
 
+  const decodeEntitiesForUrlCheck = (value: string): string =>
+    value
+      .replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) => {
+        const code = parseInt(hex, 16);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+      })
+      .replace(/&#([0-9]+);?/g, (_m, dec: string) => {
+        const code = parseInt(dec, 10);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+      })
+      .replace(/&colon;/gi, ":")
+      .replace(/&tab;/gi, "")
+      .replace(/&newline;/gi, "");
+
+  const isSafeHrefUrl = (rawUrl: string): boolean => {
+    const decoded = decodeEntitiesForUrlCheck(rawUrl)
+      .replace(/[\u0000-\u0020]+/g, "")
+      .toLowerCase();
+    if (!decoded || decoded.startsWith("#")) return true;
+    if (decoded.startsWith("/") && !decoded.startsWith("//")) return true;
+    return (
+      decoded.startsWith("https://") ||
+      decoded.startsWith("http://") ||
+      decoded.startsWith("mailto:")
+    );
+  };
+
+  const sanitizeBlogHtml = (rawHtml: string): string => {
+    if (!rawHtml) return "";
+    let safe = rawHtml;
+    const dangerousPaired = ["script", "iframe", "object", "embed", "style", "svg", "math", "form", "template", "noscript"];
+    const dangerousSingle = [...dangerousPaired, "meta", "link", "base", "input", "button", "textarea", "select"];
+
+    let prev = "";
+    let iter = 0;
+    while (safe !== prev && iter < 10) {
+      prev = safe;
+      iter++;
+      safe = safe.replace(/<!--[\s\S]*?-->/g, "");
+      for (const tag of dangerousPaired) {
+        safe = safe.replace(new RegExp(`<${tag}(?:[\\s/][^>]*)?>[\\s\\S]*?<\\/${tag}\\s*>`, "gi"), "");
+      }
+      for (const tag of dangerousSingle) {
+        safe = safe.replace(new RegExp(`<\\/?${tag}(?:[\\s/][^>]*)?>`, "gi"), "");
+      }
+      // Strip inline event handlers including HTML5 slash-delimited attributes (<img/onerror=...>)
+      safe = safe.replace(/[\s/]+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s/>]+)/gi, "");
+      safe = safe.replace(/[\s/]+on[a-z0-9_-]+(?=[\s/>])/gi, "");
+    }
+
+    // Allowlist safe URL schemes on href/src/action/xlink:href (after decoding HTML entities)
+    safe = safe.replace(
+      /([\s/])(href|src|action|xlink:href|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s/>]+))/gi,
+      (_m, sep: string, attr: string, dq?: string, sq?: string, uq?: string) => {
+        const rawUrl = (dq ?? sq ?? uq ?? "").trim();
+        if (!isSafeHrefUrl(rawUrl)) return `${sep}${attr}="#"`;
+        return `${sep}${attr}="${rawUrl.replace(/"/g, "&quot;")}"`;
+      }
+    );
+    safe = safe.replace(/[\s/]+srcdoc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s/>]+)/gi, "");
+    return safe;
+  };
+
   const formatHtmlContent = (html: string) => {
     if (!html) return "";
-    let processed = html;
+    let processed = sanitizeBlogHtml(html);
 
     // Inject id and styling into h2 tags for Table of Contents linkage
     processed = processed.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (match, attrs, text) => {
@@ -224,16 +287,21 @@ export default function BlogArticleClient({ blog, related }: BlogArticleClientPr
         );
       }
 
-      // Markdown links [text](url)
+      // Markdown links [text](url) — restrict to safe protocols only
       const linkMatch = part.match(/^\[(.*?)\]\((.*?)\)$/);
       if (linkMatch) {
-        const [, linkText, linkUrl] = linkMatch;
+        const [, linkText, rawUrl] = linkMatch;
+        const trimmedUrl = rawUrl.trim();
+        const isSafeUrl = /^(https?:\/\/|\/(?!\/)|mailto:)/i.test(trimmedUrl);
+        if (!isSafeUrl) {
+          return linkText;
+        }
         return (
           <a
             key={index}
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={trimmedUrl}
+            target={trimmedUrl.startsWith("/") ? undefined : "_blank"}
+            rel={trimmedUrl.startsWith("/") ? undefined : "noopener noreferrer"}
             className="text-[#285b63] underline font-semibold hover:text-[#ff7468] transition"
           >
             {linkText}

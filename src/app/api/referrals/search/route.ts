@@ -1,122 +1,150 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Recipient } from "@/models/Recipient";
+import { User } from "@/models/User";
 import { EggDonorRegistration } from "@/models/EggDonorRegistration";
 import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { Employee } from "@/models/Employee";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+import { escapeRegex } from "@/lib/sanitize";
 
-function escapeRegex(str: string): string {
-  return str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-}
-
-function maskPhone(phone: string): string {
-  if (!phone) return "";
-  const cleaned = phone.replace(/[^0-9]/g, "");
-  if (cleaned.length <= 4) return "****";
-  return cleaned.slice(0, 2) + "******" + cleaned.slice(-4);
+function maskName(name?: string): string {
+  if (!name || typeof name !== "string") return "Verified Referrer";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Verified Referrer";
+  const first = parts[0];
+  return first.length > 2 ? `${first[0]}***${first[first.length - 1]}` : `${first[0]}***`;
 }
 
 export async function GET(req: Request) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`referrals_search_${clientIp}`, 15, 10 * 60 * 1000);
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        { success: false, error: "Too many lookup requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
 
-    const type = searchParams.get("type") || ""; // patient, donor, doctor, staff
+    const type = (searchParams.get("type") || "").trim().toLowerCase();
     const rawQuery = (searchParams.get("query") || "").trim();
 
-    // Prevent full dump or short prefix enumeration attacks
-    if (!type || rawQuery.length < 3) {
+    // Require exact referral codes (minimum 5 characters) — no broad substring enumeration
+    if (!type || rawQuery.length < 5) {
       return NextResponse.json({ success: true, results: [] });
     }
 
-    const safeRegex = new RegExp(escapeRegex(rawQuery), "i");
+    const exactRegex = new RegExp(`^${escapeRegex(rawQuery)}$`, "i");
     let results: any[] = [];
 
     if (type === "patient") {
-      const recipients = await Recipient.find()
-        .populate({
-          path: "user",
-          select: "name phone",
-          match: {
-            $or: [
-              { name: { $regex: safeRegex } },
-              { phone: { $regex: safeRegex } },
-            ],
-          },
+      // Exact lookup by 10-digit mobile number or exact ObjectId — avoids Recipient.find().limit(10) bug
+      const digits = rawQuery.replace(/\D/g, "");
+      if (digits.length === 10) {
+        const matchedUsers = await User.find({
+          $or: [{ phone: digits }, { phone: `+91${digits}` }],
         })
-        .limit(10);
+          .select("_id name")
+          .limit(3)
+          .lean();
 
-      results = recipients
-        .filter((r) => r.user !== null && r.user !== undefined)
-        .map((r: any) => {
-          const masked = maskPhone(r.user.phone || "");
-          return {
-            id: r._id.toString(),
-            name: r.user.name,
-            mobile: masked,
-            label: `${r.user.name} (Mobile: ${masked})`,
-          };
-        });
+        if (matchedUsers.length > 0) {
+          const userIds = matchedUsers.map((u: any) => u._id);
+          const recipient = await Recipient.findOne({ user: { $in: userIds } })
+            .select("_id user")
+            .lean();
+          if (recipient) {
+            const matchedUser = matchedUsers.find(
+              (u: any) => String(u._id) === String(recipient.user)
+            );
+            const masked = maskName(matchedUser?.name);
+            results = [
+              {
+                id: String(recipient._id),
+                name: masked,
+                label: `Verified Patient (${masked})`,
+              },
+            ];
+          }
+        }
+      }
     } else if (type === "donor") {
-      const [eggDonors, spermDonors] = await Promise.all([
-        EggDonorRegistration.find({
-          $or: [
-            { registrationId: { $regex: safeRegex } },
-            { "personalInfo.fullName": { $regex: safeRegex } },
-            { "contactInfo.mobileNumber": { $regex: safeRegex } },
-          ],
-        }).limit(5).lean(),
-        SpermDonorRegistration.find({
-          $or: [
-            { registrationId: { $regex: safeRegex } },
-            { "personalInfo.fullName": { $regex: safeRegex } },
-            { "contactInfo.mobileNumber": { $regex: safeRegex } },
-          ],
-        }).limit(5).lean(),
+      // ART Act anonymity: exact registrationId match only, never return donor real name or phone
+      const [eggDonor, spermDonor] = await Promise.all([
+        EggDonorRegistration.findOne({
+          registrationId: exactRegex,
+          status: { $ne: "DRAFT" },
+        })
+          .select("registrationId")
+          .lean(),
+        SpermDonorRegistration.findOne({
+          registrationId: exactRegex,
+          status: { $ne: "DRAFT" },
+        })
+          .select("registrationId")
+          .lean(),
       ]);
 
-      results = [...eggDonors, ...spermDonors].map((d: any) => {
-        const masked = maskPhone(d.contactInfo?.mobileNumber || "");
-        return {
-          id: d.registrationId,
-          name: d.personalInfo?.fullName || "Altruistic Donor",
-          mobile: masked,
-          label: `${d.personalInfo?.fullName || "Donor"} (ID: ${d.registrationId})`,
-        };
-      });
+      const match = eggDonor || spermDonor;
+      if (match) {
+        results = [
+          {
+            id: match.registrationId,
+            name: "Verified Donor",
+            label: `Verified Donor (ID: ${match.registrationId})`,
+          },
+        ];
+      }
     } else if (type === "doctor") {
-      const doctors = await Employee.find({
+      const doctor = await Employee.findOne({
         designation: "Doctor",
-        $or: [
-          { name: { $regex: safeRegex } },
-          { department: { $regex: safeRegex } },
-        ],
-      }).limit(10);
+        employeeId: exactRegex,
+      })
+        .select("employeeId name department")
+        .lean();
 
-      results = doctors.map((d) => ({
-        id: d.employeeId,
-        name: d.name,
-        clinicName: d.department || "Fertility Clinic",
-        mobile: maskPhone(d.phone || ""),
-        label: `Dr. ${d.name} (${d.department || "Fertility Clinic"})`,
-      }));
+      if (doctor) {
+        results = [
+          {
+            id: doctor.employeeId,
+            name: `Dr. ${doctor.name}`,
+            clinicName: doctor.department || "Fertility Clinic",
+            label: `Dr. ${doctor.name} (${doctor.department || "Fertility Clinic"})`,
+          },
+        ];
+      }
     } else if (type === "staff") {
-      const staff = await Employee.find({
+      const staff = await Employee.findOne({
         designation: { $ne: "Doctor" },
-        name: { $regex: safeRegex },
-      }).limit(10);
+        employeeId: exactRegex,
+      })
+        .select("employeeId name department")
+        .lean();
 
-      results = staff.map((s) => ({
-        id: s.employeeId,
-        name: s.name,
-        department: s.department,
-        label: `${s.name} (${s.department})`,
-      }));
+      if (staff) {
+        results = [
+          {
+            id: staff.employeeId,
+            name: maskName(staff.name),
+            department: staff.department,
+            label: `Verified Staff (${staff.employeeId})`,
+          },
+        ];
+      }
     }
 
-    return NextResponse.json({ success: true, results: results.slice(0, 10) });
+    return NextResponse.json({ success: true, results });
   } catch (error: any) {
     console.error("Referral search error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Failed to verify referral code." },
+      { status: 500 }
+    );
   }
 }

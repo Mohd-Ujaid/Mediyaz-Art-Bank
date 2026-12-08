@@ -1,11 +1,16 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 
-const envSecret = process.env.PARTNER_AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-if (!envSecret && process.env.NODE_ENV === "production") {
-  console.warn("SECURITY WARNING: PARTNER_AUTH_SECRET is not set; using fallback signing key.");
+function getPartnerSecret(): string {
+  const envSecret = process.env.PARTNER_AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (envSecret) return envSecret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SECURITY ERROR: PARTNER_AUTH_SECRET (or NEXTAUTH_SECRET) must be configured in production."
+    );
+  }
+  return "dev_only_partner_secret_do_not_use_in_prod";
 }
-const SECRET = envSecret || "mediyaz_secure_partner_secret_2026";
 const TOKEN_MAX_AGE_DAYS = 30;
 
 export interface PartnerSessionPayload {
@@ -18,11 +23,12 @@ export interface PartnerSessionPayload {
  * Creates an HMAC-SHA256 signed session token for Refer Partners.
  */
 export function signPartnerToken(agentCode: string): string {
+  const secret = getPartnerSecret();
   const cleanCode = agentCode.trim().toUpperCase();
   const issuedAt = Date.now();
   const expiresAt = issuedAt + TOKEN_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
   const payload = `${cleanCode}:${issuedAt}:${expiresAt}`;
-  const signature = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+  const signature = crypto.createHmac("sha256", secret).update(payload).digest("hex");
   return `${Buffer.from(payload).toString("base64url")}.${signature}`;
 }
 
@@ -36,8 +42,9 @@ export function verifyPartnerToken(token: string): PartnerSessionPayload | null 
 
   const [encodedPayload, signature] = parts;
   try {
+    const secret = getPartnerSecret();
     const payload = Buffer.from(encodedPayload, "base64url").toString("utf-8");
-    const expectedSignature = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+    const expectedSignature = crypto.createHmac("sha256", secret).update(payload).digest("hex");
 
     if (
       signature.length !== expectedSignature.length ||
@@ -47,8 +54,15 @@ export function verifyPartnerToken(token: string): PartnerSessionPayload | null 
       return null;
     }
 
-    const [agentCode, issuedAtStr, expiresAtStr] = payload.split(":");
+    const payloadParts = payload.split(":");
+    if (payloadParts.length !== 3) return null;
+    const [agentCode, issuedAtStr, expiresAtStr] = payloadParts;
+    const issuedAt = Number(issuedAtStr);
     const expiresAt = Number(expiresAtStr);
+
+    if (!agentCode || Number.isNaN(issuedAt) || Number.isNaN(expiresAt)) {
+      return null;
+    }
 
     if (Date.now() > expiresAt) {
       return null; // Expired token
@@ -56,7 +70,7 @@ export function verifyPartnerToken(token: string): PartnerSessionPayload | null 
 
     return {
       agentCode,
-      issuedAt: Number(issuedAtStr),
+      issuedAt,
       expiresAt,
     };
   } catch {

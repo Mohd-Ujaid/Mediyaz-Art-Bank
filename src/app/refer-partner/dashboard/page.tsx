@@ -111,7 +111,10 @@ function ReferPartnerDashboardContent() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/agents/logout", { method: "POST" });
+    } catch {}
     try {
       localStorage.removeItem("mediyaz_partner_code");
       localStorage.removeItem("mediyaz_refer_id");

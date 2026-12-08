@@ -122,7 +122,7 @@ export function SpermRegistrationForm({ draftId }: { draftId?: string }) {
           if (res.registration.contactInfo?.emailAddress) {
             setEmailInput(res.registration.contactInfo.emailAddress);
           }
-          if (res.registration.status === "SUBMITTED") {
+          if (res.registration.status !== "DRAFT") {
             setIsSubmitted(true);
             setSubmittedRegId(res.registration.registrationId);
           }
@@ -295,25 +295,31 @@ export function SpermRegistrationForm({ draftId }: { draftId?: string }) {
     if (!registrationId) return;
 
     setIsSubmitting(true);
-    const res = await submitSpermRegistrationAction(registrationId, {
-      personalInfo,
-      contactInfo,
-      medicalInfo,
-      donorInfo,
-      documents,
-      emergencyContact,
-      consent,
-      referral,
-      agentCode: agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : undefined),
-    });
-    setIsSubmitting(false);
+    try {
+      const res = await submitSpermRegistrationAction(registrationId, {
+        personalInfo,
+        contactInfo,
+        medicalInfo,
+        donorInfo,
+        documents,
+        emergencyContact,
+        consent,
+        referral,
+        agentCode: agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : undefined),
+      });
 
-    if (res.success) {
-      setIsSubmitted(true);
-      setSubmittedRegId(registrationId);
-      toast.success("Sperm Donor Registration submitted successfully!");
-    } else {
-      toast.error(res.error || "Submission failed. Please try again.");
+      if (res.success) {
+        setIsSubmitted(true);
+        setSubmittedRegId(registrationId);
+        toast.success("Sperm Donor Registration submitted successfully!");
+      } else {
+        toast.error(res.error || "Submission failed. Please try again.");
+      }
+    } catch (err: any) {
+      console.error("Sperm submission error:", err);
+      toast.error(err?.message || "An unexpected error occurred during submission.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

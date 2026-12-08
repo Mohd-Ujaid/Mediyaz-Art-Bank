@@ -9,9 +9,24 @@ if (accountSid && authToken && accountSid !== 'AC_dummy_account_sid') {
   twilioClient = twilio(accountSid, authToken);
 }
 
+function formatIndianE164(phone: string): string {
+  const raw = phone.replace(/^whatsapp:/i, "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (raw.startsWith("+")) {
+    return `+${digits}`;
+  }
+  if (digits.length === 10) {
+    return `+91${digits}`;
+  }
+  return `+${digits}`;
+}
+
 export async function sendTwilioWhatsApp(to: string, message: string) {
   if (!twilioClient) {
-    console.log(`[SIMULATED WHATSAPP] To: ${to} | Message: ${message}`);
+    if (process.env.NODE_ENV !== 'production') {
+      const masked = to.replace(/\d(?=\d{4})/g, '*');
+      console.log(`[SIMULATED WHATSAPP] To: ${masked}`);
+    }
     return;
   }
 
@@ -21,8 +36,7 @@ export async function sendTwilioWhatsApp(to: string, message: string) {
     return;
   }
 
-  // Ensure number format for whatsapp: whatsapp:+1234567890
-  const formattedTo = to.startsWith('whatsapp:') ? to : `whatsapp:${to.startsWith('+') ? to : '+' + to}`;
+  const formattedTo = `whatsapp:${formatIndianE164(to)}`;
   const formattedFrom = fromNumber.startsWith('whatsapp:') ? fromNumber : `whatsapp:${fromNumber}`;
 
   try {
@@ -31,7 +45,9 @@ export async function sendTwilioWhatsApp(to: string, message: string) {
       from: formattedFrom,
       to: formattedTo,
     });
-    console.log(`WhatsApp sent successfully. SID: ${response.sid}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`WhatsApp sent successfully. SID: ${response.sid}`);
+    }
     return response;
   } catch (error: any) {
     console.warn('[TWILIO WHATSAPP WARNING] (Non-fatal):', error?.message || error);

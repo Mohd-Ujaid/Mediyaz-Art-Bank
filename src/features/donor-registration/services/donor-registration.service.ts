@@ -4,6 +4,13 @@ import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { Notification } from "@/models/Notification";
 import { Hospital } from "@/models/Hospital";
 import { Agent } from "@/models/Agent";
+import { escapeRegex } from "@/lib/sanitize";
+import { isDonorSessionOwner } from "@/lib/donor-session";
+import {
+  checkDuplicateBeforeSubmit,
+  enforceVerifiedDonorIdentity,
+  evaluateReferralReward,
+} from "@/features/donor-registration/utils/registration-security";
 
 function generateRegistrationId(donorType: string): string {
   const prefix = donorType === "egg" ? "MED-ED" : "MED-SD";
@@ -72,7 +79,7 @@ export async function createDraftRegistration(donorType: string, bodyData: any) 
   if (cleanAgentCode) {
     matchedAgent = await Agent.findOne({
       $or: [
-        { agentCode: new RegExp(`^${cleanAgentCode}$`, "i") },
+        { agentCode: new RegExp(`^${escapeRegex(cleanAgentCode)}$`, "i") },
         { mobileNumber: cleanAgentCode }
       ]
     });
@@ -102,28 +109,19 @@ export async function createDraftRegistration(donorType: string, bodyData: any) 
       throw new Error(`An application with this ${matchedField} has already been registered (ID: ${duplicateSubmitted.registrationId}). Under ART Act regulations, duplicate registrations are not permitted.`);
     }
 
-    const existingDraft = await Model.findOne({ status: "DRAFT", $or: orQuery });
+    // Resume existing draft ONLY when verified Aadhaar AND mobile both match (never email alone)
+    const draftMatchQuery: Record<string, any> = { status: "DRAFT" };
+    if (aadhaarNum && mobileNum) {
+      draftMatchQuery["personalInfo.aadhaarNumber"] = aadhaarNum;
+      draftMatchQuery["contactInfo.mobileNumber"] = mobileNum;
+    } else if (aadhaarNum) {
+      draftMatchQuery["personalInfo.aadhaarNumber"] = aadhaarNum;
+    } else if (mobileNum) {
+      draftMatchQuery["contactInfo.mobileNumber"] = mobileNum;
+    }
+
+    const existingDraft = (aadhaarNum || mobileNum) ? await Model.findOne(draftMatchQuery) : null;
     if (existingDraft) {
-      if (cleanAgentCode && (!existingDraft.agentCode || existingDraft.agentCode !== cleanAgentCode)) {
-        existingDraft.agentCode = cleanAgentCode;
-        if (matchedAgent) {
-          existingDraft.agentId = matchedAgent._id;
-          existingDraft.agentPayout = {
-            amount: commissionAmount,
-            status: "PENDING",
-            notes: `Referred by Agent ${matchedAgent.fullName} (${matchedAgent.agentCode})`
-          };
-          if (donorType === "egg") {
-            matchedAgent.stats.totalEggDonors = (matchedAgent.stats.totalEggDonors || 0) + 1;
-          } else {
-            matchedAgent.stats.totalSpermDonors = (matchedAgent.stats.totalSpermDonors || 0) + 1;
-          }
-          matchedAgent.stats.pendingPayout = (matchedAgent.stats.pendingPayout || 0) + commissionAmount;
-          matchedAgent.stats.totalEarnings = (matchedAgent.stats.totalEarnings || 0) + commissionAmount;
-          await matchedAgent.save();
-        }
-        await existingDraft.save();
-      }
       return {
         registrationId: existingDraft.registrationId,
         registration: JSON.parse(JSON.stringify(existingDraft)),
@@ -159,17 +157,6 @@ export async function createDraftRegistration(donorType: string, bodyData: any) 
     agentId: matchedAgent ? matchedAgent._id : null,
     agentPayout: initialPayout,
   });
-
-  if (matchedAgent) {
-    if (donorType === "egg") {
-      matchedAgent.stats.totalEggDonors = (matchedAgent.stats.totalEggDonors || 0) + 1;
-    } else {
-      matchedAgent.stats.totalSpermDonors = (matchedAgent.stats.totalSpermDonors || 0) + 1;
-    }
-    matchedAgent.stats.pendingPayout = (matchedAgent.stats.pendingPayout || 0) + commissionAmount;
-    matchedAgent.stats.totalEarnings = (matchedAgent.stats.totalEarnings || 0) + commissionAmount;
-    await matchedAgent.save();
-  }
 
   return {
     registrationId: registration.registrationId,
@@ -264,10 +251,17 @@ export async function getRegistrationById(id: string, session: any) {
 
   const registration = found.registration;
   const role = session?.user?.role || "";
-  const isAdminOrStaff = session && ["ADMIN", "SUPER_ADMIN", "STAFF"].includes(role);
-  const isOwner = session && (
-    (session.user?.email && registration.contactInfo?.emailAddress && session.user.email.toLowerCase() === registration.contactInfo.emailAddress.toLowerCase()) ||
-    ((session.user as any)?.phone && registration.contactInfo?.mobileNumber && (session.user as any).phone === registration.contactInfo.mobileNumber)
+  const isAdminOrStaff = Boolean(session && ["ADMIN", "SUPER_ADMIN", "STAFF"].includes(role));
+  const isOwner = Boolean(
+    (session?.donorSession && isDonorSessionOwner(session.donorSession, {
+      registrationId: registration.registrationId,
+      mobileNumber: registration.contactInfo?.mobileNumber,
+      aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+    })) ||
+    (session?.user && (
+      (session.user.email && registration.contactInfo?.emailAddress && session.user.email.toLowerCase() === registration.contactInfo.emailAddress.toLowerCase()) ||
+      ((session.user as any)?.phone && registration.contactInfo?.mobileNumber && (session.user as any).phone === registration.contactInfo.mobileNumber)
+    ))
   );
 
   if (isAdminOrStaff || isOwner) {
@@ -281,7 +275,6 @@ export async function getRegistrationById(id: string, session: any) {
     status: registration.status,
     createdAt: registration.createdAt,
     updatedAt: registration.updatedAt,
-    adminNotes: registration.adminNotes,
     personalInfo: {
       fullName: registration.personalInfo?.fullName ? registration.personalInfo.fullName.replace(/(?<=.).(?=.)/g, "*") : "Altruistic Donor",
       bloodGroup: registration.personalInfo?.bloodGroup || "TBD",
@@ -302,32 +295,68 @@ export async function updateRegistrationStep(id: string, bodyData: any, session:
   const registration = found.registration;
   const role = session?.user?.role || "";
   const isAdminOrStaff = ["ADMIN", "SUPER_ADMIN", "STAFF"].includes(role);
-  if (registration.status !== "DRAFT" && session && !isAdminOrStaff) {
+  const isOwner = Boolean(
+    session?.donorSession && isDonorSessionOwner(session.donorSession, {
+      registrationId: registration.registrationId,
+      mobileNumber: registration.contactInfo?.mobileNumber,
+      aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+    })
+  );
+
+  if (!isAdminOrStaff && !isOwner) {
+    throw new Error("Forbidden: Access denied.");
+  }
+  if (registration.status !== "DRAFT" && !isAdminOrStaff) {
     throw new Error("Forbidden: Registration has already been submitted and cannot be modified.");
+  }
+
+  const safeBody = bodyData && typeof bodyData === "object" ? bodyData : {};
+
+  if (!isAdminOrStaff) {
+    const identityCheck = enforceVerifiedDonorIdentity(session?.donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      throw new Error(identityCheck.error);
+    }
   }
 
   const update: any = {};
   const allowedKeys = [
     "personalInfo", "contactInfo", "medicalInfo", "donorInfo",
     "labReports", "documents", "emergencyContact",
-    "consent", "referral", "currentStep", "status", "adminNotes", "reviewedBy", "reviewedAt",
-    "agentCode", "agentId", "agentPayout"
+    "consent", "referral", "currentStep"
   ];
 
   for (const key of allowedKeys) {
-    if (bodyData[key] !== undefined) {
-      if (typeof bodyData[key] === "object" && !Array.isArray(bodyData[key]) && bodyData[key] !== null) {
-        for (const [subKey, subVal] of Object.entries(bodyData[key])) {
+    if (safeBody[key] !== undefined) {
+      if (typeof safeBody[key] === "object" && !Array.isArray(safeBody[key]) && safeBody[key] !== null) {
+        for (const [subKey, subVal] of Object.entries(safeBody[key])) {
           update[`${key}.${subKey}`] = subVal;
         }
       } else {
-        update[key] = bodyData[key];
+        update[key] = safeBody[key];
       }
     }
   }
 
+  if (!isAdminOrStaff && session?.donorSession) {
+    if (session.donorSession.aadhaar) {
+      update["personalInfo.aadhaarNumber"] = session.donorSession.aadhaar;
+    } else if (registration.personalInfo?.aadhaarNumber) {
+      update["personalInfo.aadhaarNumber"] = registration.personalInfo.aadhaarNumber;
+    }
+    if (session.donorSession.phone) {
+      update["contactInfo.mobileNumber"] = session.donorSession.phone;
+    } else if (registration.contactInfo?.mobileNumber) {
+      update["contactInfo.mobileNumber"] = registration.contactInfo.mobileNumber;
+    }
+  }
+
+  const updateFilter = isAdminOrStaff
+    ? { registrationId: registration.registrationId }
+    : { registrationId: registration.registrationId, status: "DRAFT" };
+
   const updatedRegistration = await found.model.findOneAndUpdate(
-    { registrationId: registration.registrationId },
+    updateFilter,
     { $set: update },
     { returnDocument: 'after' }
   );
@@ -346,58 +375,110 @@ export async function submitRegistration(id: string, bodyData: any, session: any
   const registration = found.registration;
   const role = session?.user?.role || "";
   const isAdminOrStaff = ["ADMIN", "SUPER_ADMIN", "STAFF"].includes(role);
-  if (registration.status !== "DRAFT" && session && !isAdminOrStaff) {
+  const isOwner = Boolean(
+    session?.donorSession && isDonorSessionOwner(session.donorSession, {
+      registrationId: registration.registrationId,
+      mobileNumber: registration.contactInfo?.mobileNumber,
+      aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+    })
+  );
+
+  if (!isAdminOrStaff && !isOwner) {
+    throw new Error("Forbidden: Access denied.");
+  }
+  if (registration.status !== "DRAFT" && !isAdminOrStaff) {
     throw new Error("Forbidden: Registration has already been submitted.");
+  }
+
+  const safeBody = bodyData && typeof bodyData === "object" ? bodyData : {};
+
+  if (!isAdminOrStaff) {
+    const identityCheck = enforceVerifiedDonorIdentity(session?.donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      throw new Error(identityCheck.error);
+    }
   }
 
   const allowedKeys = [
     "personalInfo", "contactInfo", "medicalInfo", "donorInfo",
-    "labReports", "documents", "emergencyContact", "consent", "referral",
-    "agentCode", "agentId", "agentPayout"
+    "labReports", "documents", "emergencyContact", "consent", "referral"
   ];
 
+  const mergedFields: Record<string, any> = {};
   for (const key of allowedKeys) {
-    if (bodyData[key]) {
-      (registration as any)[key] = { ...(registration as any)[key]?.toObject?.() || (registration as any)[key], ...bodyData[key] };
+    const existingSection = (registration as any)[key]?.toObject?.() || (registration as any)[key] || {};
+    if (safeBody[key] && typeof safeBody[key] === "object" && !Array.isArray(safeBody[key])) {
+      mergedFields[key] = { ...existingSection, ...safeBody[key] };
+    } else {
+      mergedFields[key] = existingSection;
     }
   }
 
+  if (!isAdminOrStaff && session?.donorSession) {
+    mergedFields.personalInfo = {
+      ...(mergedFields.personalInfo || {}),
+      ...(session.donorSession.aadhaar
+        ? { aadhaarNumber: session.donorSession.aadhaar }
+        : registration.personalInfo?.aadhaarNumber
+        ? { aadhaarNumber: registration.personalInfo.aadhaarNumber }
+        : {}),
+    };
+    mergedFields.contactInfo = {
+      ...(mergedFields.contactInfo || {}),
+      ...(session.donorSession.phone
+        ? { mobileNumber: session.donorSession.phone }
+        : registration.contactInfo?.mobileNumber
+        ? { mobileNumber: registration.contactInfo.mobileNumber }
+        : {}),
+    };
+  }
+
+  const dupCheck = await checkDuplicateBeforeSubmit({
+    aadhaar: mergedFields.personalInfo?.aadhaarNumber,
+    phone: mergedFields.contactInfo?.mobileNumber,
+    email: mergedFields.contactInfo?.emailAddress,
+    excludeRegistrationId: registration.registrationId,
+  });
+  if (dupCheck.isDuplicate) {
+    throw new Error(dupCheck.error || "Duplicate registration detected.");
+  }
+
   const isEgg = found.donorType === "egg";
-  const cleanAgentCode = isEgg ? (bodyData.agentCode
-    ? String(bodyData.agentCode).trim().toUpperCase()
-    : (bodyData.referral?.sourceReferralType === "Agent / Referral Partner" && bodyData.referral?.patientOrDonorId
-        ? String(bodyData.referral.patientOrDonorId).trim().toUpperCase()
+  const cleanAgentCode = isEgg ? (safeBody.agentCode
+    ? String(safeBody.agentCode).trim().toUpperCase()
+    : (safeBody.referral?.sourceReferralType === "Agent / Referral Partner" && safeBody.referral?.patientOrDonorId
+        ? String(safeBody.referral.patientOrDonorId).trim().toUpperCase()
         : (registration.agentCode || undefined))) : undefined;
 
+  let matchedAgent: any = null;
+  let commissionAmount = 0;
+  const setPayload: Record<string, any> = {
+    ...mergedFields,
+    status: "SUBMITTED",
+    currentStep: 3,
+    submittedAt: new Date(),
+  };
+
   if (cleanAgentCode) {
-    registration.agentCode = cleanAgentCode;
+    setPayload.agentCode = cleanAgentCode;
     try {
-      const matchedAgent = await Agent.findOne({
+      matchedAgent = await Agent.findOne({
         $or: [
-          { agentCode: new RegExp(`^${cleanAgentCode}$`, "i") },
+          { agentCode: new RegExp(`^${escapeRegex(cleanAgentCode)}$`, "i") },
           { mobileNumber: cleanAgentCode }
         ]
       });
       if (matchedAgent) {
-        registration.agentId = matchedAgent._id;
-        const commissionAmount = isEgg
+        setPayload.agentId = matchedAgent._id;
+        commissionAmount = isEgg
           ? (matchedAgent.commissionRates?.eggDonorCommission || 5000)
           : (matchedAgent.commissionRates?.spermDonorCommission || 2000);
-        
         if (!registration.agentPayout || !registration.agentPayout.amount) {
-          registration.agentPayout = {
+          setPayload.agentPayout = {
             amount: commissionAmount,
             status: "PENDING",
             notes: `Referred by Agent ${matchedAgent.fullName} (${matchedAgent.agentCode})`
           };
-          if (isEgg) {
-            matchedAgent.stats.totalEggDonors = (matchedAgent.stats.totalEggDonors || 0) + 1;
-          } else {
-            matchedAgent.stats.totalSpermDonors = (matchedAgent.stats.totalSpermDonors || 0) + 1;
-          }
-          matchedAgent.stats.pendingPayout = (matchedAgent.stats.pendingPayout || 0) + commissionAmount;
-          matchedAgent.stats.totalEarnings = (matchedAgent.stats.totalEarnings || 0) + commissionAmount;
-          await matchedAgent.save();
         }
       }
     } catch (agErr) {
@@ -405,15 +486,42 @@ export async function submitRegistration(id: string, bodyData: any, session: any
     }
   }
 
-  registration.status = "SUBMITTED";
-  registration.currentStep = 3;
-  await registration.save();
+  const submitFilter = isAdminOrStaff
+    ? { registrationId: registration.registrationId }
+    : { registrationId: registration.registrationId, status: "DRAFT" };
+
+  const submittedDoc = await found.model.findOneAndUpdate(
+    submitFilter,
+    { $set: setPayload },
+    { returnDocument: "after" }
+  );
+
+  if (!submittedDoc) {
+    throw new Error("Forbidden: Registration has already been submitted.");
+  }
+
+  if (matchedAgent) {
+    try {
+      await Agent.updateOne(
+        { _id: matchedAgent._id },
+        {
+          $inc: {
+            ...(isEgg ? { "stats.totalEggDonors": 1 } : { "stats.totalSpermDonors": 1 }),
+            "stats.pendingPayout": commissionAmount,
+            "stats.totalEarnings": commissionAmount,
+          },
+        }
+      );
+    } catch (agErr) {
+      console.warn("Error updating agent stats during submission:", agErr);
+    }
+  }
 
   const notif = await Notification.create({
     title: "New Donor Registration",
-    message: `A new ${registration.donorType} donor registration (${registration.registrationId}) has been submitted.`,
+    message: `A new ${submittedDoc.donorType} donor registration (${submittedDoc.registrationId}) has been submitted.`,
     type: "REGISTRATION",
-    referenceId: registration.registrationId,
+    referenceId: submittedDoc.registrationId,
   });
 
   try {
@@ -423,41 +531,30 @@ export async function submitRegistration(id: string, bodyData: any, session: any
     console.error("Failed to push notification via Pusher:", pushErr);
   }
 
-  // Process referral reward
-  if (bodyData.referral && bodyData.referral.sourceReferralType) {
-    const { 
-      sourceReferralType, 
-      referrerName, 
-      patientOrDonorId, 
-      mobileNumber, 
-      relationship, 
-      clinicName, 
-      department, 
-      employeeId, 
-      otherSourceDetails 
-    } = bodyData.referral;
-    
-    let rewardEligible = false;
-    let rewardAmount = 0;
-    let rewardStatus: "Pending" | "Approved" | "Paid" | "Cancelled" = "Pending";
-    
-    if (["Existing Patient", "Existing Donor", "Staff Member"].includes(sourceReferralType)) {
-      rewardEligible = true;
-      rewardAmount = 5000;
-      rewardStatus = "Pending";
-    } else if (["Doctor / Clinic", "Friend / Family"].includes(sourceReferralType)) {
-      rewardEligible = true;
-      rewardAmount = 2500;
-      rewardStatus = "Pending";
-    } else {
-      rewardEligible = false;
-      rewardAmount = 0;
-      rewardStatus = "Cancelled";
-    }
+  // Process referral reward using merged draft + submit referral data
+  const effectiveReferral = submittedDoc.referral || safeBody.referral;
+  if (effectiveReferral && effectiveReferral.sourceReferralType) {
+    const {
+      sourceReferralType,
+      referrerName,
+      patientOrDonorId,
+      mobileNumber,
+      relationship,
+      clinicName,
+      department,
+      employeeId,
+      otherSourceDetails
+    } = effectiveReferral;
+
+    const { rewardEligible, rewardAmount, rewardStatus } = await evaluateReferralReward(
+      found.donorType,
+      effectiveReferral,
+      cleanAgentCode
+    );
 
     const Referral = (await import("@/models/Referral")).Referral;
     await Referral.findOneAndUpdate(
-      { referredRegistrationId: registration.registrationId },
+      { referredRegistrationId: submittedDoc.registrationId },
       {
         $set: {
           sourceReferralType,
@@ -469,7 +566,7 @@ export async function submitRegistration(id: string, bodyData: any, session: any
           department,
           employeeId,
           otherSourceDetails,
-          referredDonorName: bodyData.personalInfo?.fullName || registration.personalInfo?.fullName || "Altruistic Donor",
+          referredDonorName: submittedDoc.personalInfo?.fullName || "Altruistic Donor",
           rewardEligible,
           rewardAmount,
           rewardStatus,
@@ -486,13 +583,13 @@ export async function submitRegistration(id: string, bodyData: any, session: any
       const { triggerWorkflowNotifications } = await import("@/features/notifications/services/workflow-notification.service");
       await triggerWorkflowNotifications(
         "registration_completed",
-        registration.personalInfo?.fullName || "Donor Candidate",
-        registration.contactInfo?.mobileNumber || "",
+        submittedDoc.personalInfo?.fullName || "Donor Candidate",
+        submittedDoc.contactInfo?.mobileNumber || "",
         {
-          registrationId: registration.registrationId,
-          email: registration.contactInfo?.emailAddress || "",
-          interest: registration.donorType || (isEgg ? "egg" : "sperm"),
-          bloodGroup: registration.personalInfo?.bloodGroup || "N/A"
+          registrationId: submittedDoc.registrationId,
+          email: submittedDoc.contactInfo?.emailAddress || "",
+          interest: submittedDoc.donorType || (isEgg ? "egg" : "sperm"),
+          bloodGroup: submittedDoc.personalInfo?.bloodGroup || "N/A"
         }
       );
     }
@@ -500,7 +597,7 @@ export async function submitRegistration(id: string, bodyData: any, session: any
     console.error("Failed to trigger registration completed notification:", notifErr);
   }
 
-  return JSON.parse(JSON.stringify(registration));
+  return JSON.parse(JSON.stringify(submittedDoc));
 }
 
 export async function deleteDraftRegistration(id: string, session: any) {
@@ -514,16 +611,31 @@ export async function deleteDraftRegistration(id: string, session: any) {
   const registration = found.registration;
   const role = session?.user?.role || "";
   const isAdminOrStaff = ["ADMIN", "SUPER_ADMIN", "STAFF"].includes(role);
-  const isOwner = session && (
-    (session.user?.email && registration.contactInfo?.emailAddress && session.user.email.toLowerCase() === registration.contactInfo.emailAddress.toLowerCase()) ||
-    ((session.user as any)?.phone && registration.contactInfo?.mobileNumber && (session.user as any).phone === registration.contactInfo.mobileNumber)
+  const isOwner = Boolean(
+    (session?.donorSession && isDonorSessionOwner(session.donorSession, {
+      registrationId: registration.registrationId,
+      mobileNumber: registration.contactInfo?.mobileNumber,
+      aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+    })) ||
+    (session?.user && (
+      (session.user.email && registration.contactInfo?.emailAddress && session.user.email.toLowerCase() === registration.contactInfo.emailAddress.toLowerCase()) ||
+      ((session.user as any)?.phone && registration.contactInfo?.mobileNumber && (session.user as any).phone === registration.contactInfo.mobileNumber)
+    ))
   );
 
   if (!isAdminOrStaff && !isOwner) {
     throw new Error("Forbidden: Access Denied.");
   }
 
-  const result = await found.model.deleteOne({ registrationId: registration.registrationId });
+  if (registration.status !== "DRAFT" && !isAdminOrStaff) {
+    throw new Error("Forbidden: Only DRAFT registrations can be deleted.");
+  }
+
+  const deleteFilter = isAdminOrStaff
+    ? { registrationId: registration.registrationId }
+    : { registrationId: registration.registrationId, status: "DRAFT" };
+
+  const result = await found.model.deleteOne(deleteFilter);
   return result.deletedCount > 0;
 }
 
@@ -648,27 +760,6 @@ export async function updateAdminRegistrationStatus(bodyData: any, session: any)
   registration.reviewedAt = new Date();
   registration.updatedBy = session.user.name || session.user.email;
 
-  await registration.save();
-
-  // Track Audit Log for registration status change
-  if (statusChanged) {
-    try {
-      const { createAuditLog } = await import("@/features/audit-logs/services/audit-log.service");
-      await createAuditLog(
-        null,
-        "Registration Status Changed",
-        donorType === "egg" ? "EggDonorRegistration" : "SpermDonorRegistration",
-        registration._id.toString(),
-        session.user.name || session.user.email,
-        oldValues.status,
-        status,
-        `Changed status of registration ${registration.registrationId} from "${oldValues.status}" to "${status}"`
-      );
-    } catch (auditErr) {
-      console.error("Failed to log donor registration update audit:", auditErr);
-    }
-  }
-
   if (status === "APPROVED") {
     const { User, UserRole } = await import("@/models/User");
     
@@ -695,6 +786,8 @@ export async function updateAdminRegistrationStatus(bodyData: any, session: any)
     const resolvedDonorId = registration.donorId || `${prefix}-${new Date().getFullYear()}-${String(count + 1001).padStart(4, "0")}`;
 
     registration.donorId = resolvedDonorId;
+
+    await registration.save();
 
     const Referral = (await import("@/models/Referral")).Referral;
     const ref = await Referral.findOneAndUpdate(
@@ -729,6 +822,27 @@ export async function updateAdminRegistrationStatus(bodyData: any, session: any)
           referredDonor: registration.personalInfo.fullName
         }
       );
+    }
+  } else {
+    await registration.save();
+  }
+
+  // Track Audit Log for registration status change
+  if (statusChanged) {
+    try {
+      const { createAuditLog } = await import("@/features/audit-logs/services/audit-log.service");
+      await createAuditLog(
+        null,
+        "Registration Status Changed",
+        donorType === "egg" ? "EggDonorRegistration" : "SpermDonorRegistration",
+        registration._id.toString(),
+        session.user.name || session.user.email,
+        oldValues.status,
+        status,
+        `Changed status of registration ${registration.registrationId} from "${oldValues.status}" to "${status}"`
+      );
+    } catch (auditErr) {
+      console.error("Failed to log donor registration update audit:", auditErr);
     }
   }
 

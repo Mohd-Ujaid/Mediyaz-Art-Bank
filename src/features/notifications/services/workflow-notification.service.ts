@@ -10,6 +10,7 @@ import {
   sendEmail
 } from "@/features/email/services/email.service";
 import { sendTwilioWhatsApp } from "@/features/twilio/services/twilio.service";
+import { escapeHtml } from "@/lib/sanitize";
 
 export interface NotificationPayload {
   recipientName: string;
@@ -33,7 +34,7 @@ export async function sendNotification(payload: NotificationPayload) {
       await sendEmail({
         to: payload.recipientContact,
         subject: `Mediyaz Alert: ${payload.event.replace(/_/g, " ").toUpperCase()}`,
-        html: `<p style="font-family: sans-serif; font-size: 14px; line-height: 1.6;">${payload.message}</p>`
+        html: `<p style="font-family: sans-serif; font-size: 14px; line-height: 1.6;">${escapeHtml(payload.message)}</p>`
       });
     } catch (err) {
       console.error("[NOTIFICATION EXCEPTION] Failed to send text email:", err);
@@ -149,7 +150,7 @@ export async function triggerWorkflowNotifications(
           await sendEmail({
             to: email,
             subject: "Referral Approved - Mediyaz Art Bank",
-            html: `<p style="font-family: sans-serif; font-size: 14px;">Hello ${name}, the referral reward of ₹${additionalInfo.amount} for referring ${additionalInfo.referredDonor} has been APPROVED!</p>`
+            html: `<p style="font-family: sans-serif; font-size: 14px;">Hello ${escapeHtml(name)}, the referral reward of ₹${escapeHtml(additionalInfo.amount || "0")} for referring ${escapeHtml(additionalInfo.referredDonor || "a donor")} has been APPROVED!</p>`
           });
         }
         break;
@@ -159,7 +160,7 @@ export async function triggerWorkflowNotifications(
           await sendEmail({
             to: email,
             subject: "Referral Reward Paid - Mediyaz",
-            html: `<p style="font-family: sans-serif; font-size: 14px;">Hello ${name}, your referral reward of ₹${additionalInfo.amount} has been PAID via ${additionalInfo.method} on ${additionalInfo.date}.</p>`
+            html: `<p style="font-family: sans-serif; font-size: 14px;">Hello ${escapeHtml(name)}, your referral reward of ₹${escapeHtml(additionalInfo.amount || "0")} has been PAID via ${escapeHtml(additionalInfo.method || "Bank Transfer")} on ${escapeHtml(additionalInfo.date || "N/A")}.</p>`
           });
         }
         break;

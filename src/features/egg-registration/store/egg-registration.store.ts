@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   EggPersonalInfo,
   EggContactInfo,
@@ -293,20 +293,27 @@ export const useEggFormStore = create<EggFormStore>()(
   }),
   {
     name: "mediyaz_egg_form_store",
-      partialize: (state) => ({
+    storage: createJSONStorage(() => sessionStorage),
+    partialize: (state) => {
+      // Exclude sensitive PII (Aadhaar, PAN) and medical/lab records from browser storage
+      const { aadhaarNumber: _a, panNumber: _p, ...safePersonalInfo } = state.personalInfo;
+      return {
         registrationId: state.registrationId,
         currentStep: state.currentStep,
         agentCode: state.agentCode,
-        personalInfo: state.personalInfo,
+        personalInfo: {
+          ...safePersonalInfo,
+          aadhaarNumber: "",
+          panNumber: "",
+        },
         contactInfo: state.contactInfo,
-        medicalInfo: state.medicalInfo,
         donorInfo: state.donorInfo,
-        labReports: state.labReports,
         documents: state.documents,
         emergencyContact: state.emergencyContact,
         consent: state.consent,
         referral: state.referral,
-      }),
-    }
+      };
+    },
+  }
   )
 );

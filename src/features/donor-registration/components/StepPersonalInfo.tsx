@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/alt-text */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { useDonorFormStore } from "../store";
 import { Loader2, Search, Gift } from "lucide-react";
@@ -168,24 +168,36 @@ export function StepPersonalInfo({ errors, donorType: propDonorType }: { errors?
     setSearchResults([]);
   };
 
-  const handleReferrerSearch = async (query: string, searchType: string) => {
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleReferrerSearch = (query: string, searchType: string) => {
     setSearchQuery(query);
-    if (query.length < 2) {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    const trimmed = query.trim();
+    if (trimmed.length < 5) {
       setSearchResults([]);
+      setSearching(false);
       return;
     }
     setSearching(true);
-    try {
-      const res = await fetch(`/api/referrals/search?type=${searchType}&query=${encodeURIComponent(query)}`);
-      const data = await res.json();
-      if (data.success) {
-        setSearchResults(data.results || []);
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/referrals/search?type=${searchType}&query=${encodeURIComponent(trimmed)}`);
+        const data = await res.json();
+        if (data.success) {
+          setSearchResults(data.results || []);
+        } else {
+          setSearchResults([]);
+        }
+      } catch (error) {
+        console.error("Search error:", error);
+      } finally {
+        setSearching(false);
       }
-    } catch (error) {
-      console.error("Search error:", error);
-    } finally {
-      setSearching(false);
-    }
+    }, 450);
   };
 
   const selectReferrer = (item: any, type: string) => {

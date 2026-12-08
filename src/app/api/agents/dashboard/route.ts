@@ -40,6 +40,12 @@ export async function GET(req: Request) {
     if (!agent) {
       return NextResponse.json({ success: false, error: "Refer Partner account not found." }, { status: 404 });
     }
+    if (agent.status !== "ACTIVE") {
+      return NextResponse.json(
+        { success: false, error: "This Refer Partner account is inactive or suspended. Please contact clinic support." },
+        { status: 403 }
+      );
+    }
 
     const safeCode = escapeRegex(agent.agentCode);
     const safeReferName = agent.referName ? escapeRegex(agent.referName) : null;
@@ -52,7 +58,8 @@ export async function GET(req: Request) {
         { agentId: agent._id },
         { "referral.patientOrDonorId": new RegExp(`^${safeCode}$`, "i") },
         ...(safeReferName ? [{ "referral.patientOrDonorId": new RegExp(`^${safeReferName}$`, "i") }] : []),
-        { "referral.otherSourceDetails": new RegExp(safeCode, "i") },
+        { "referral.otherSourceDetails": new RegExp(`^${safeCode}$`, "i") },
+        ...(safeReferName ? [{ "referral.otherSourceDetails": new RegExp(`^${safeReferName}$`, "i") }] : []),
         ...(safeFullName ? [{ "referral.patientOrDonorId": new RegExp(`^${safeFullName}$`, "i") }] : []),
       ]
     };
@@ -65,9 +72,12 @@ export async function GET(req: Request) {
       SpermDonorRegistration.find(agentFilter).sort({ createdAt: -1 }).select(selectFields).lean(),
     ]);
 
-    // Deduplicate by registrationId
+    // Deduplicate by registrationId while preserving accurate donorType
     const donorMap = new Map<string, any>();
-    [...eggDonors, ...spermDonors].forEach((d: any) => {
+    [
+      ...eggDonors.map((d: any) => ({ ...d, _resolvedType: "egg" as const })),
+      ...spermDonors.map((d: any) => ({ ...d, _resolvedType: "sperm" as const })),
+    ].forEach((d: any) => {
       const key = d.registrationId || String(d._id);
       if (!donorMap.has(key)) {
         donorMap.set(key, d);
@@ -81,21 +91,33 @@ export async function GET(req: Request) {
       }
     });
 
-    const allEggDonors = Array.from(donorMap.values());
-    allEggDonors.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const allDonors = Array.from(donorMap.values());
+    allDonors.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     // Calculate real-time clinic statistics
     let approvedCount = 0;
     let submittedCount = 0;
     let inReviewCount = 0;
     let draftCount = 0;
+    let eggDonorCount = 0;
+    let spermDonorCount = 0;
     let totalEarnings = 0;
     let paidPayout = 0;
     let pendingPayout = 0;
 
-    const commissionPerEgg = agent.commissionRates?.eggDonorCommission || 5000;
+    const commissionPerEgg = agent.commissionRates?.eggDonorCommission ?? 5000;
+    const commissionPerSperm = agent.commissionRates?.spermDonorCommission ?? 0;
 
-    const formattedDonors = allEggDonors.map((d: any) => {
+    const formattedDonors = allDonors.map((d: any) => {
+      const resolvedDonorType: "egg" | "sperm" =
+        d._resolvedType === "sperm" || d.donorType === "sperm" ? "sperm" : "egg";
+
+      if (resolvedDonorType === "egg") {
+        eggDonorCount++;
+      } else {
+        spermDonorCount++;
+      }
+
       const statusUpper = (d.status || "SUBMITTED").toUpperCase();
       if (statusUpper === "APPROVED") {
         approvedCount++;
@@ -103,19 +125,25 @@ export async function GET(req: Request) {
         inReviewCount++;
       } else if (statusUpper === "DRAFT") {
         draftCount++;
-      } else {
+      } else if (statusUpper !== "REJECTED") {
         submittedCount++;
       }
 
       const payout = d.agentPayout || {};
-      const amount = Number(payout.amount) || commissionPerEgg;
+      const defaultCommission = resolvedDonorType === "egg" ? commissionPerEgg : commissionPerSperm;
+      const amount =
+        payout.amount !== undefined && payout.amount !== null
+          ? Number(payout.amount)
+          : defaultCommission;
       const payoutStatus = (payout.status || "PENDING").toUpperCase();
 
-      totalEarnings += amount;
-      if (payoutStatus === "PAID") {
-        paidPayout += amount;
-      } else if (payoutStatus !== "CANCELLED") {
-        pendingPayout += amount;
+      if (statusUpper !== "REJECTED" && payoutStatus !== "CANCELLED") {
+        totalEarnings += amount;
+        if (payoutStatus === "PAID") {
+          paidPayout += amount;
+        } else {
+          pendingPayout += amount;
+        }
       }
 
       // Privacy-safe masking for candidate donor name (e.g. "Priya S.")
@@ -125,7 +153,7 @@ export async function GET(req: Request) {
 
       return {
         registrationId: d.registrationId,
-        donorType: "egg",
+        donorType: resolvedDonorType,
         maskedName,
         bloodGroup: d.personalInfo?.bloodGroup || "—",
         city: d.contactInfo?.city || "—",
@@ -140,8 +168,9 @@ export async function GET(req: Request) {
     });
 
     const stats = {
-      totalDonors: allEggDonors.length,
-      totalEggDonors: allEggDonors.length,
+      totalDonors: allDonors.length,
+      totalEggDonors: eggDonorCount,
+      totalSpermDonors: spermDonorCount,
       approvedDonors: approvedCount,
       underReviewDonors: inReviewCount,
       submittedDonors: submittedCount,
@@ -150,6 +179,7 @@ export async function GET(req: Request) {
       paidPayout,
       pendingPayout,
       eggDonorCommission: commissionPerEgg,
+      spermDonorCommission: commissionPerSperm,
     };
 
     const sanitizedAgent = {
@@ -163,6 +193,7 @@ export async function GET(req: Request) {
       status: agent.status,
       commissionRates: {
         eggDonorCommission: commissionPerEgg,
+        spermDonorCommission: commissionPerSperm,
       },
       bankDetails: agent.bankDetails || {},
     };
@@ -175,6 +206,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     console.error("[PARTNER DASHBOARD API ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to load partner dashboard." }, { status: 500 });
   }
 }

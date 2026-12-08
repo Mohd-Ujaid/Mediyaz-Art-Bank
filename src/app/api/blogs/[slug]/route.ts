@@ -33,14 +33,33 @@ export async function GET(
     }
 
     // Optionally fetch related articles in the same category
-    const related = await Blog.find({
-      category: blog.category,
-      slug: { $ne: blog.slug },
-      published: true,
-    })
-      .limit(3)
-      .select("title slug excerpt category readTime publishedAt coverImage")
-      .lean();
+    let related: any[] = [];
+    try {
+      await connectToDatabase();
+      related = await Blog.find({
+        category: blog.category,
+        slug: { $ne: blog.slug },
+        published: true,
+      })
+        .limit(3)
+        .select("title slug excerpt category readTime publishedAt coverImage")
+        .lean();
+    } catch (relatedErr) {
+      console.warn("DB warning fetching related blogs, using fallback:", relatedErr);
+      related = INITIAL_BLOG_POSTS.filter(
+        (p) => p.category === blog.category && p.slug !== blog.slug
+      )
+        .slice(0, 3)
+        .map((p) => ({
+          title: p.title,
+          slug: p.slug,
+          excerpt: p.excerpt,
+          category: p.category,
+          readTime: p.readTime,
+          publishedAt: p.publishedAt,
+          coverImage: p.coverImage,
+        }));
+    }
 
     return NextResponse.json({
       success: true,
@@ -50,7 +69,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching single blog from DB:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Server error" },
+      { success: false, error: "Failed to load article." },
       { status: 500 }
     );
   }

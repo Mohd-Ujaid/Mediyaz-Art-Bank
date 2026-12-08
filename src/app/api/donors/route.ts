@@ -128,9 +128,11 @@ export async function GET(request: NextRequest) {
     else if (sortBy === "age-asc") sortObj = { age: 1 };
     else if (sortBy === "age-desc") sortObj = { age: -1 };
 
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+    const parsedPage = parseInt(searchParams.get("page") || "1", 10);
+    const page = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
     const rawLimit = searchParams.get("limit");
-    const limit = rawLimit ? Math.min(100, Math.max(1, parseInt(rawLimit, 10))) : 60;
+    const parsedLimit = rawLimit ? parseInt(rawLimit, 10) : 60;
+    const limit = Number.isNaN(parsedLimit) ? 60 : Math.min(100, Math.max(1, parsedLimit));
     const skip = (page - 1) * limit;
 
     const [rawDonors, total] = await Promise.all([
@@ -190,7 +192,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error("Error fetching donor catalog:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve donor catalog." },
+      { success: false, error: "Failed to retrieve donor catalog." },
       { status: 500 }
     );
   }

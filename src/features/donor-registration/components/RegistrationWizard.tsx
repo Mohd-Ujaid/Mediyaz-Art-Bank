@@ -325,19 +325,20 @@ export function RegistrationWizard({ donorType, draftId }: RegistrationWizardPro
         return;
       }
 
-      // Otherwise, load details from URL draft ID to prefill the verification fields but DO NOT bypass verification
+      // Prefill the draft ID from URL and attempt to load if an OTP session cookie already exists;
+      // if unauthenticated, leave the user on the OTP gate rather than blocking their invite link.
       try {
         setIsLoading(true);
+        setRegistrationIdInput(draftId);
         const data = (await getRegistrationAction(draftId)) as any;
         if (data.success && data.registration) {
-          setRegistrationIdInput(draftId);
           if (data.registration.contactInfo?.mobileNumber) {
             setPhoneInput(data.registration.contactInfo.mobileNumber);
           }
           if (data.registration.personalInfo?.aadhaarNumber) {
             setAadhaarInput(data.registration.personalInfo.aadhaarNumber);
           }
-        } else {
+        } else if (data.error && !String(data.error).toLowerCase().includes("unauthorized")) {
           setIsBlocked(true);
           setBlockReason("The provided Registration ID is invalid or has expired. Please verify your invitation link.");
         }

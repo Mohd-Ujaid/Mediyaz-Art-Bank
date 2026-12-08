@@ -1,15 +1,29 @@
 import { NextResponse } from "next/server";
 import { createDraftEggRegistrationAction } from "@/features/egg-registration/actions/egg-registration.actions";
 
+function statusForError(error?: string): number {
+  if (!error) return 400;
+  if (error.startsWith("Unauthorized")) return 401;
+  if (error.startsWith("Forbidden")) return 403;
+  return 400;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const result = await createDraftEggRegistrationAction(body);
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: result.error },
+        { status: statusForError(result.error) }
+      );
     }
     return NextResponse.json(result);
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("[EGG REGISTRATION POST ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to create egg donor registration." },
+      { status: 500 }
+    );
   }
 }

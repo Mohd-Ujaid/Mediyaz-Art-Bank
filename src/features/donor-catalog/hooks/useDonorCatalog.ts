@@ -95,7 +95,7 @@ export function useDonorCatalog(initialGameteType?: GameteFilter, paramType?: st
           d.ethnicity.toLowerCase().includes(q) ||
           d.ancestryRegion.toLowerCase().includes(q) ||
           d.motherTongue.toLowerCase().includes(q) ||
-          d.talents.some((t) => t.toLowerCase().includes(q))
+          (d.talents || []).some((t) => t.toLowerCase().includes(q))
       );
     }
 

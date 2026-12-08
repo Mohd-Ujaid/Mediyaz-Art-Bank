@@ -22,3 +22,11 @@ export function sanitizeString(val: any): string {
   }
   return String(val).trim();
 }
+
+/**
+ * Escape special regular expression metacharacters to prevent ReDoS and regex injection.
+ */
+export function escapeRegex(str: string): string {
+  if (!str || typeof str !== "string") return "";
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

@@ -121,9 +121,21 @@ export async function checkRateLimit(
 }
 
 export function getClientIp(reqHeaders: Headers): string {
-  return (
-    reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    reqHeaders.get("x-real-ip")?.trim() ||
-    "127.0.0.1"
-  );
+  // Prefer trusted proxy/CDN headers before generic x-forwarded-for
+  const vercelIp = reqHeaders.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+
+  const cfIp = reqHeaders.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const realIp = reqHeaders.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
+  const xff = reqHeaders.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+
+  return "127.0.0.1";
 }

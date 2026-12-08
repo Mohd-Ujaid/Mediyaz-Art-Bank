@@ -6,6 +6,20 @@ import { EggDonorRegistration } from "@/models/EggDonorRegistration";
 import { PreviousDonor } from "@/models/PreviousDonor";
 
 import { Notification } from "@/models/Notification";
+import { escapeRegex } from "@/lib/sanitize";
+import {
+  getDonorSession,
+  isDonorSessionOwner,
+  normalizeDigits,
+  normalizePhone10,
+  setDonorSessionCookie,
+} from "@/lib/donor-session";
+import {
+  checkDuplicateBeforeSubmit,
+  enforceVerifiedDonorIdentity,
+  evaluateReferralReward,
+  GENERIC_DUPLICATE_REGISTRATION_ERROR,
+} from "@/features/donor-registration/utils/registration-security";
 
 function generateSpermRegistrationId(): string {
   const year = new Date().getFullYear();
@@ -16,14 +30,35 @@ function generateSpermRegistrationId(): string {
 
 export async function createDraftSpermRegistrationAction(bodyData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return {
+        success: false,
+        error: "Unauthorized: Please complete WhatsApp OTP verification before starting registration.",
+      };
+    }
+
     await connectToDatabase();
 
-    const { personalInfo, contactInfo, referral } = bodyData;
+    const { personalInfo, contactInfo, referral } = bodyData || {};
 
     // Check if an existing draft or submission exists for Aadhaar, Phone, or Email
-    const aadhaar = personalInfo?.aadhaarNumber?.toString().trim();
-    const phone = contactInfo?.mobileNumber?.toString().trim();
+    const aadhaar = normalizeDigits(personalInfo?.aadhaarNumber?.toString()) || donorSession.aadhaar;
+    const phone = normalizePhone10(contactInfo?.mobileNumber?.toString()) || donorSession.phone;
     const email = contactInfo?.emailAddress?.toString().trim().toLowerCase();
+
+    if (donorSession.phone && phone && phone !== donorSession.phone) {
+      return {
+        success: false,
+        error: "Forbidden: Mobile number does not match your verified OTP session.",
+      };
+    }
+    if (donorSession.aadhaar && aadhaar && aadhaar !== donorSession.aadhaar) {
+      return {
+        success: false,
+        error: "Forbidden: Aadhaar number does not match your verified OTP session.",
+      };
+    }
 
     if (aadhaar || phone || email) {
       // 0. Check Historical / Previous Donor Records
@@ -35,15 +70,10 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
           ],
         });
         if (prevMatch) {
-          const isAadhaarMatch = prevMatch.personalInfo?.aadhaarNumber === aadhaar;
-          const matchedField = isAadhaarMatch ? `Aadhaar number (${aadhaar})` : `Mobile number (+91 ${phone})`;
-          const dType = prevMatch.donorType === "sperm" ? "Sperm Donor" : "Egg Donor";
-          const recId = prevMatch.recordCode || prevMatch.legacyId || "Historical Archive";
           return {
             success: false,
             isSubmitted: true,
-            error: `This ${matchedField} is already registered in our Previous Donor Database (${dType}, ID: ${recId}). Under ART Act regulations, repeat registrations are not permitted.`,
-            registrationId: recId,
+            error: GENERIC_DUPLICATE_REGISTRATION_ERROR,
           };
         }
       }
@@ -66,15 +96,10 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
         });
 
         if (alreadySubmitted) {
-          let fieldName = "details";
-          if (alreadySubmitted.personalInfo?.aadhaarNumber === aadhaar) fieldName = "Aadhaar number";
-          else if (alreadySubmitted.contactInfo?.mobileNumber === phone) fieldName = "Mobile number";
-          else if (alreadySubmitted.contactInfo?.emailAddress?.toLowerCase() === email) fieldName = "Email address";
           return {
             success: false,
             isSubmitted: true,
-            error: `An application with this ${fieldName} has already been registered (${reg.name}, Application ID: ${alreadySubmitted.registrationId}). Under ART Act regulations, repeat registrations are not permitted.`,
-            registrationId: alreadySubmitted.registrationId,
+            error: GENERIC_DUPLICATE_REGISTRATION_ERROR,
           };
         }
       }
@@ -103,6 +128,11 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
         if (modified) {
           await existingDraft.save();
         }
+        await setDonorSessionCookie({
+          phone: donorSession.phone || phone,
+          aadhaar: donorSession.aadhaar || aadhaar,
+          registrationId: existingDraft.registrationId,
+        });
         return {
           success: true,
           registrationId: existingDraft.registrationId,
@@ -114,18 +144,19 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
 
     const registrationId = generateSpermRegistrationId();
 
-    const rawAgentCode = (bodyData.agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : null) || "").trim().toUpperCase();
+    const rawAgentCode = (bodyData?.agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : null) || "").toString().trim().toUpperCase();
     let linkedAgentId = null;
     if (rawAgentCode) {
       try {
+        const escapedCode = escapeRegex(rawAgentCode);
         const { Agent } = await import("@/models/Agent");
         const ag = await Agent.findOne({
           $or: [
             { referName: rawAgentCode },
             { agentCode: rawAgentCode },
-            { referName: new RegExp(`^${rawAgentCode}$`, "i") },
-            { agentCode: new RegExp(`^${rawAgentCode}$`, "i") },
-            { fullName: new RegExp(`^${rawAgentCode}$`, "i") }
+            { referName: new RegExp(`^${escapedCode}$`, "i") },
+            { agentCode: new RegExp(`^${escapedCode}$`, "i") },
+            { fullName: new RegExp(`^${escapedCode}$`, "i") }
           ]
         });
         if (ag) linkedAgentId = ag._id;
@@ -135,11 +166,12 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
     const newRecord = await SpermDonorRegistration.create({
       registrationId,
       donorType: "sperm",
-      registrationSource: bodyData.registrationSource || "online_inquiry",
+      registrationSource: bodyData?.registrationSource || "online_inquiry",
       status: "DRAFT",
       currentStep: 1,
       personalInfo: {
         ...personalInfo,
+        aadhaarNumber: aadhaar || personalInfo?.aadhaarNumber,
         gender: "Male",
       },
       contactInfo: {
@@ -152,6 +184,12 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
       agentId: linkedAgentId || undefined,
     });
 
+    await setDonorSessionCookie({
+      phone: donorSession.phone || phone,
+      aadhaar: donorSession.aadhaar || aadhaar,
+      registrationId,
+    });
+
     return {
       success: true,
       registrationId,
@@ -160,12 +198,8 @@ export async function createDraftSpermRegistrationAction(bodyData: any) {
     };
   } catch (error: any) {
     console.error("Create draft sperm registration error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to create sperm donor draft registration." };
   }
-}
-
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export async function getSpermRegistrationAction(id: string) {
@@ -207,18 +241,60 @@ export async function getSpermRegistrationAction(id: string) {
       };
     }
 
+    // Draft access requires verified OTP session ownership
+    const donorSession = await getDonorSession();
+    if (
+      !donorSession ||
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return {
+        success: false,
+        error: "Unauthorized: OTP verification is required to access this draft registration.",
+      };
+    }
+
     return {
       success: true,
       registration: JSON.parse(JSON.stringify(registration)),
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("Get sperm registration error:", error);
+    return { success: false, error: "Failed to load sperm donor registration." };
   }
 }
 
 export async function updateSpermRegistrationStepAction(id: string, stepData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification is required." };
+    }
+
     await connectToDatabase();
+
+    const existing = await SpermDonorRegistration.findOne({ registrationId: id });
+    if (!existing) {
+      return { success: false, error: "Sperm donor registration not found." };
+    }
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: existing.registrationId,
+        mobileNumber: existing.contactInfo?.mobileNumber,
+        aadhaarNumber: existing.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return { success: false, error: "Forbidden: You are not authorized to update this registration." };
+    }
+
+    const safeStepData = stepData && typeof stepData === "object" ? stepData : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeStepData, existing);
+    if (!identityCheck.ok) {
+      return { success: false, error: identityCheck.error };
+    }
 
     const update: any = {};
     const allowedKeys = [
@@ -228,21 +304,29 @@ export async function updateSpermRegistrationStepAction(id: string, stepData: an
     ];
 
     for (const key of allowedKeys) {
-      if (stepData[key] !== undefined) {
-        if (typeof stepData[key] === "object" && !Array.isArray(stepData[key]) && stepData[key] !== null) {
-          for (const [subKey, subVal] of Object.entries(stepData[key])) {
+      if (safeStepData[key] !== undefined) {
+        if (typeof safeStepData[key] === "object" && !Array.isArray(safeStepData[key]) && safeStepData[key] !== null) {
+          for (const [subKey, subVal] of Object.entries(safeStepData[key])) {
             if (subVal !== undefined) {
               update[`${key}.${subKey}`] = subVal;
             }
           }
         } else {
-          update[key] = stepData[key];
+          update[key] = safeStepData[key];
         }
       }
     }
 
+    // Lock OTP-verified Aadhaar and mobile number
+    if (identityCheck.verifiedAadhaar) {
+      update["personalInfo.aadhaarNumber"] = identityCheck.verifiedAadhaar;
+    }
+    if (identityCheck.verifiedPhone) {
+      update["contactInfo.mobileNumber"] = identityCheck.verifiedPhone;
+    }
+
     // Auto-link Refer partner if Refer Name or code provided
-    const referIdToLink = update.agentCode || (stepData.referral?.sourceReferralType === "Refer" ? stepData.referral?.patientOrDonorId : null);
+    const referIdToLink = update.agentCode || (safeStepData.referral?.sourceReferralType === "Refer" ? safeStepData.referral?.patientOrDonorId : null);
     if (referIdToLink) {
       const cleanCode = String(referIdToLink).trim().toUpperCase();
       const escapedCode = escapeRegex(cleanCode);
@@ -292,17 +376,32 @@ export async function updateSpermRegistrationStepAction(id: string, stepData: an
       currentStep: updated.currentStep,
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("Update sperm registration step error:", error);
+    return { success: false, error: "Failed to save sperm donor registration progress." };
   }
 }
 
 export async function submitSpermRegistrationAction(id: string, bodyData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification is required." };
+    }
+
     await connectToDatabase();
 
     const registration = await SpermDonorRegistration.findOne({ registrationId: id });
     if (!registration) {
       return { success: false, error: "Sperm donor registration not found." };
+    }
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return { success: false, error: "Forbidden: You are not authorized to submit this registration." };
     }
 
     // Prevent duplicate submission and multiple agent stats increments
@@ -310,61 +409,116 @@ export async function submitSpermRegistrationAction(id: string, bodyData: any) {
       return { success: false, error: "This registration has already been submitted and is currently under review." };
     }
 
+    const safeBody = bodyData && typeof bodyData === "object" ? bodyData : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      return { success: false, error: identityCheck.error };
+    }
+
     const allowedKeys = [
       "personalInfo", "contactInfo", "medicalInfo", "donorInfo",
       "investigations", "physicalExamination", "labReports", "documents",
-      "emergencyContact", "consent", "referral", "agentCode",
+      "emergencyContact", "consent", "referral",
     ];
 
+    const mergedSections: Record<string, any> = {};
     for (const key of allowedKeys) {
-      if (bodyData[key]) {
-        (registration as any)[key] = {
-          ...((registration as any)[key]?.toObject?.() || (registration as any)[key] || {}),
-          ...bodyData[key],
-        };
+      const existingSection = (registration as any)[key]?.toObject?.() || (registration as any)[key] || {};
+      if (safeBody[key] && typeof safeBody[key] === "object" && !Array.isArray(safeBody[key])) {
+        mergedSections[key] = { ...existingSection, ...safeBody[key] };
+      } else {
+        mergedSections[key] = existingSection;
       }
     }
 
-    const finalAgentCode = bodyData.agentCode || (bodyData.referral?.sourceReferralType === "Refer" ? bodyData.referral?.patientOrDonorId : null);
+    mergedSections.personalInfo = {
+      ...(mergedSections.personalInfo || {}),
+      gender: "Male",
+      ...(identityCheck.verifiedAadhaar ? { aadhaarNumber: identityCheck.verifiedAadhaar } : {}),
+    };
+    mergedSections.contactInfo = {
+      ...(mergedSections.contactInfo || {}),
+      ...(identityCheck.verifiedPhone ? { mobileNumber: identityCheck.verifiedPhone } : {}),
+    };
+
+    const dupCheck = await checkDuplicateBeforeSubmit({
+      aadhaar: mergedSections.personalInfo?.aadhaarNumber,
+      phone: mergedSections.contactInfo?.mobileNumber,
+      email: mergedSections.contactInfo?.emailAddress,
+      excludeRegistrationId: registration.registrationId,
+    });
+    if (dupCheck.isDuplicate) {
+      return { success: false, isSubmitted: true, error: dupCheck.error };
+    }
+
+    const finalAgentCode =
+      safeBody.agentCode ||
+      (safeBody.referral?.sourceReferralType === "Refer" ? safeBody.referral?.patientOrDonorId : null) ||
+      registration.agentCode ||
+      null;
+
+    let resolvedAgent: any = null;
+    const setPayload: Record<string, any> = {
+      ...mergedSections,
+      status: "SUBMITTED",
+      currentStep: 9,
+      submittedAt: new Date(),
+    };
+
     if (finalAgentCode) {
       const cleanCode = String(finalAgentCode).trim().toUpperCase();
-      registration.agentCode = cleanCode;
+      const escapedCode = escapeRegex(cleanCode);
+      setPayload.agentCode = cleanCode;
       try {
         const { Agent } = await import("@/models/Agent");
-        const ag = await Agent.findOneAndUpdate(
-          {
-            $or: [
-              { referName: cleanCode },
-              { agentCode: cleanCode },
-              { referName: new RegExp(`^${cleanCode}$`, "i") },
-              { agentCode: new RegExp(`^${cleanCode}$`, "i") },
-              { fullName: new RegExp(`^${cleanCode}$`, "i") }
-            ]
-          },
-          { $inc: { "stats.totalSpermDonors": 1 } },
-          { returnDocument: 'after' }
-        );
-        if (ag) {
-          registration.agentId = ag._id;
-          registration.agentCode = ag.referName || ag.agentCode;
+        resolvedAgent = await Agent.findOne({
+          $or: [
+            { referName: cleanCode },
+            { agentCode: cleanCode },
+            { referName: new RegExp(`^${escapedCode}$`, "i") },
+            { agentCode: new RegExp(`^${escapedCode}$`, "i") },
+            { fullName: new RegExp(`^${escapedCode}$`, "i") }
+          ]
+        }).select("_id referName agentCode").lean();
+        if (resolvedAgent) {
+          setPayload.agentId = resolvedAgent._id;
+          setPayload.agentCode = resolvedAgent.referName || resolvedAgent.agentCode;
         }
+      } catch (agErr) {
+        console.warn("Agent lookup warning:", agErr);
+      }
+    }
+
+    // Atomic state transition from DRAFT -> SUBMITTED prevents TOCTOU double submission
+    const submitted = await SpermDonorRegistration.findOneAndUpdate(
+      { registrationId: id, status: "DRAFT" },
+      { $set: setPayload },
+      { returnDocument: "after" }
+    );
+
+    if (!submitted) {
+      return { success: false, error: "This registration has already been submitted and is currently under review." };
+    }
+
+    if (resolvedAgent?._id) {
+      try {
+        const { Agent } = await import("@/models/Agent");
+        await Agent.updateOne(
+          { _id: resolvedAgent._id },
+          { $inc: { "stats.totalSpermDonors": 1 } }
+        );
       } catch (agErr) {
         console.warn("Agent stats update warning:", agErr);
       }
     }
 
-    registration.personalInfo.gender = "Male";
-    registration.status = "SUBMITTED";
-    registration.currentStep = 9;
-    await registration.save();
-
     // Create system notification
     try {
       const notif = await Notification.create({
         title: "New Sperm Donor Registration",
-        message: `A new male semen donor registration (${registration.registrationId}) has been submitted by ${registration.personalInfo?.fullName || "Donor"}.`,
+        message: `A new male semen donor registration (${submitted.registrationId}) has been submitted by ${submitted.personalInfo?.fullName || "Donor"}.`,
         type: "REGISTRATION",
-        referenceId: registration.registrationId,
+        referenceId: submitted.registrationId,
       });
 
       const { pusherServer } = await import("@/lib/pusher");
@@ -373,27 +527,35 @@ export async function submitSpermRegistrationAction(id: string, bodyData: any) {
       console.warn("Notification error:", e);
     }
 
-    // Process referral if applicable
-    if (bodyData.referral?.sourceReferralType) {
+    // Process referral if applicable (using merged draft + submit referral data; sperm donors are not eligible for rewards)
+    const effectiveReferral = submitted.referral || safeBody.referral;
+    if (effectiveReferral?.sourceReferralType) {
       try {
+        const srcType = effectiveReferral.sourceReferralType;
+        const { rewardEligible, rewardAmount, rewardStatus } = await evaluateReferralReward(
+          "sperm",
+          effectiveReferral,
+          setPayload.agentCode || finalAgentCode
+        );
+
         const { Referral } = await import("@/models/Referral");
         await Referral.findOneAndUpdate(
           { referredRegistrationId: id },
           {
             $set: {
-              sourceReferralType: bodyData.referral.sourceReferralType,
-              referrerName: bodyData.referral.referrerName || "Anonymous",
-              patientOrDonorId: bodyData.referral.patientOrDonorId,
-              mobileNumber: bodyData.referral.mobileNumber,
-              relationship: bodyData.referral.relationship,
-              clinicName: bodyData.referral.clinicName,
-              department: bodyData.referral.department,
-              employeeId: bodyData.referral.employeeId,
-              otherSourceDetails: bodyData.referral.otherSourceDetails,
-              referredDonorName: registration.personalInfo?.fullName || "Altruistic Donor",
-              rewardEligible: ["Existing Patient", "Existing Donor", "Staff Member", "Doctor / Clinic"].includes(bodyData.referral.sourceReferralType),
-              rewardAmount: ["Existing Patient", "Existing Donor", "Staff Member"].includes(bodyData.referral.sourceReferralType) ? 5000 : 2500,
-              rewardStatus: "Pending",
+              sourceReferralType: srcType,
+              referrerName: effectiveReferral.referrerName || "Anonymous",
+              patientOrDonorId: effectiveReferral.patientOrDonorId,
+              mobileNumber: effectiveReferral.mobileNumber,
+              relationship: effectiveReferral.relationship,
+              clinicName: effectiveReferral.clinicName,
+              department: effectiveReferral.department,
+              employeeId: effectiveReferral.employeeId,
+              otherSourceDetails: effectiveReferral.otherSourceDetails,
+              referredDonorName: submitted.personalInfo?.fullName || "Altruistic Donor",
+              rewardEligible,
+              rewardAmount,
+              rewardStatus,
             },
           },
           { upsert: true, returnDocument: 'after' }
@@ -405,10 +567,10 @@ export async function submitSpermRegistrationAction(id: string, bodyData: any) {
 
     return {
       success: true,
-      registration: JSON.parse(JSON.stringify(registration)),
+      registration: JSON.parse(JSON.stringify(submitted)),
     };
   } catch (error: any) {
     console.error("Submit sperm registration error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to submit sperm donor registration." };
   }
 }

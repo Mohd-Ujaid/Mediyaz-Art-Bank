@@ -147,7 +147,7 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
             currentStep: resumeStep,
           });
           setRestoredNotice({ show: true, step: resumeStep, id: res.registration.registrationId });
-          if (res.registration.status === "SUBMITTED") {
+          if (res.registration.status !== "DRAFT") {
             setIsSubmitted(true);
             setSubmittedRegId(res.registration.registrationId);
           } else {
@@ -161,32 +161,34 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
     }
 
     if (active && active.isOtpVerified && active.registrationId) {
-      setIsOtpVerified(true);
-      if (active.aadhaarInput) setAadhaarInput(active.aadhaarInput);
-      if (active.phoneInput) setPhoneInput(active.phoneInput);
-      if (active.emailInput) setEmailInput(active.emailInput);
       const resumeStep = urlStep ? parseInt(urlStep, 10) : active.currentStep || store.currentStep || 1;
-      setCurrentStep(resumeStep);
-      setRegistrationId(active.registrationId);
-
       getEggRegistrationAction(active.registrationId).then((res) => {
         if (res.success && res.registration) {
+          setIsOtpVerified(true);
+          setCurrentStep(resumeStep);
+          setRegistrationId(active.registrationId);
           loadFromServer(res.registration);
           if (res.registration.personalInfo?.aadhaarNumber) setAadhaarInput(res.registration.personalInfo.aadhaarNumber);
           if (res.registration.contactInfo?.mobileNumber) setPhoneInput(res.registration.contactInfo.mobileNumber);
           if (res.registration.contactInfo?.emailAddress) setEmailInput(res.registration.contactInfo.emailAddress);
-          if (res.registration.status === "SUBMITTED") {
+          if (res.registration.status !== "DRAFT") {
             setIsSubmitted(true);
             setSubmittedRegId(res.registration.registrationId);
           } else if (res.registration.currentStep && !urlStep) {
             setCurrentStep(res.registration.currentStep);
             saveActiveSession({ currentStep: res.registration.currentStep });
           }
+          setRestoredNotice({ show: true, step: resumeStep, id: active.registrationId });
+          toast.info(`Restored your active registration session (Step ${resumeStep})`, { duration: 3500 });
+        } else {
+          // Server OTP cookie expired or unauthorized — clear stale client session and return to OTP gate
+          clearActiveSession();
+          setIsOtpVerified(false);
+          if (active.phoneInput) setPhoneInput(active.phoneInput);
+          if (active.emailInput) setEmailInput(active.emailInput);
+          toast.info("Your verification session expired. Please verify OTP to resume your draft.");
         }
       });
-
-      setRestoredNotice({ show: true, step: resumeStep, id: active.registrationId });
-      toast.info(`Restored your active registration session (Step ${resumeStep})`, { duration: 3500 });
       return;
     }
 
@@ -634,20 +636,33 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
         resendCountdown={resendCountdown}
         agentCode={agentCode}
         detectedDraftSession={detectedDraftSession}
-        onResumeDraft={(session) => {
+        onResumeDraft={async (session) => {
+          const res = await getEggRegistrationAction(session.registrationId);
+          if (!res.success || !res.registration) {
+            clearActiveSession();
+            setDetectedDraftSession(null);
+            setIsOtpVerified(false);
+            if (session.aadhaarInput) setAadhaarInput(session.aadhaarInput);
+            if (session.phoneInput) setPhoneInput(session.phoneInput);
+            toast.info("Your verification session expired. Please verify OTP to resume your draft.");
+            return;
+          }
+          loadFromServer(res.registration);
           setIsOtpVerified(true);
-          setAadhaarInput(session.aadhaarInput || "");
-          setPhoneInput(session.phoneInput || "");
-          const resumeStep = session.currentStep || 1;
+          setAadhaarInput(res.registration.personalInfo?.aadhaarNumber || session.aadhaarInput || "");
+          setPhoneInput(res.registration.contactInfo?.mobileNumber || session.phoneInput || "");
+          const resumeStep = res.registration.currentStep || session.currentStep || 1;
           setCurrentStep(resumeStep);
-          setRegistrationId(session.registrationId);
-          getEggRegistrationAction(session.registrationId).then((res) => {
-            if (res.success && res.registration) loadFromServer(res.registration);
-          });
-          saveActiveSession({ isOtpVerified: true });
+          setRegistrationId(res.registration.registrationId);
+          if (res.registration.status !== "DRAFT") {
+            setIsSubmitted(true);
+            setSubmittedRegId(res.registration.registrationId);
+            return;
+          }
+          saveActiveSession({ isOtpVerified: true, currentStep: resumeStep });
           if (typeof window !== "undefined") {
             const newUrl = new URL(window.location.href);
-            newUrl.searchParams.set("draftId", session.registrationId);
+            newUrl.searchParams.set("draftId", res.registration.registrationId);
             newUrl.searchParams.set("step", String(resumeStep));
             window.history.replaceState(null, "", newUrl.toString());
           }

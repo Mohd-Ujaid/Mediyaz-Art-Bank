@@ -4,10 +4,22 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User, UserRole } from "@/models/User";
 import { registrationSchema } from "@/features/registration/registration.schema";
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { triggerWorkflowNotifications } from "@/features/notifications/notification.service";
 
 export async function submitRegistrationAction(formData: FormData) {
   try {
+    const reqHeaders = await headers();
+    const clientIp = getClientIp(reqHeaders);
+    const rateCheck = await checkRateLimit(`user_register_${clientIp}`, 5, 15 * 60 * 1000);
+    if (!rateCheck.success) {
+      return {
+        success: false,
+        error: "Too many registration attempts. Please try again later.",
+      };
+    }
+
     await connectToDatabase();
 
     const data = Object.fromEntries(formData.entries());
@@ -25,15 +37,15 @@ export async function submitRegistrationAction(formData: FormData) {
 
     const { name, email, phone, password, role } = validatedData.data;
 
-    // 2. Duplicate Checks
-    const existingEmail = await User.findOne({ email: email.toLowerCase() });
-    if (existingEmail) {
-      return { success: false, error: "Email address is already registered." };
-    }
-
-    const existingPhone = await User.findOne({ phone });
-    if (existingPhone) {
-      return { success: false, error: "Phone number is already registered." };
+    // 2. Duplicate Checks (generic message to prevent account enumeration)
+    const existingAccount = await User.findOne({
+      $or: [{ email: email.toLowerCase() }, { phone }],
+    }).select("_id").lean();
+    if (existingAccount) {
+      return {
+        success: false,
+        error: "An account with these credentials already exists. Please sign in or use different details.",
+      };
     }
 
     // 3. Password Hashing

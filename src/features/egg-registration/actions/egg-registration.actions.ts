@@ -6,6 +6,20 @@ import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { PreviousDonor } from "@/models/PreviousDonor";
 
 import { Notification } from "@/models/Notification";
+import { escapeRegex } from "@/lib/sanitize";
+import {
+  getDonorSession,
+  isDonorSessionOwner,
+  normalizeDigits,
+  normalizePhone10,
+  setDonorSessionCookie,
+} from "@/lib/donor-session";
+import {
+  checkDuplicateBeforeSubmit,
+  enforceVerifiedDonorIdentity,
+  evaluateReferralReward,
+  GENERIC_DUPLICATE_REGISTRATION_ERROR,
+} from "@/features/donor-registration/utils/registration-security";
 
 function generateEggRegistrationId(): string {
   const year = new Date().getFullYear();
@@ -16,13 +30,34 @@ function generateEggRegistrationId(): string {
 
 export async function createDraftEggRegistrationAction(bodyData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return {
+        success: false,
+        error: "Unauthorized: Please complete WhatsApp OTP verification before starting registration.",
+      };
+    }
+
     await connectToDatabase();
 
-    const { personalInfo, contactInfo, referral, agentCode } = bodyData;
+    const { personalInfo, contactInfo, referral } = bodyData || {};
 
-    const aadhaar = personalInfo?.aadhaarNumber?.toString().trim();
-    const phone = contactInfo?.mobileNumber?.toString().trim();
+    const aadhaar = normalizeDigits(personalInfo?.aadhaarNumber?.toString()) || donorSession.aadhaar;
+    const phone = normalizePhone10(contactInfo?.mobileNumber?.toString()) || donorSession.phone;
     const email = contactInfo?.emailAddress?.toString().trim().toLowerCase();
+
+    if (donorSession.phone && phone && phone !== donorSession.phone) {
+      return {
+        success: false,
+        error: "Forbidden: Mobile number does not match your verified OTP session.",
+      };
+    }
+    if (donorSession.aadhaar && aadhaar && aadhaar !== donorSession.aadhaar) {
+      return {
+        success: false,
+        error: "Forbidden: Aadhaar number does not match your verified OTP session.",
+      };
+    }
 
     if (aadhaar || phone || email) {
       // 0. Check Historical / Previous Donor Records
@@ -34,15 +69,10 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
           ],
         });
         if (prevMatch) {
-          const isAadhaarMatch = prevMatch.personalInfo?.aadhaarNumber === aadhaar;
-          const matchedField = isAadhaarMatch ? `Aadhaar number (${aadhaar})` : `Mobile number (+91 ${phone})`;
-          const dType = prevMatch.donorType === "sperm" ? "Sperm Donor" : "Egg Donor";
-          const recId = prevMatch.recordCode || prevMatch.legacyId || "Historical Archive";
           return {
             success: false,
             isSubmitted: true,
-            error: `This ${matchedField} is already registered in our Previous Donor Database (${dType}, ID: ${recId}). Under ART Act regulations, repeat registrations are not permitted.`,
-            registrationId: recId,
+            error: GENERIC_DUPLICATE_REGISTRATION_ERROR,
           };
         }
       }
@@ -65,15 +95,10 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
         });
 
         if (alreadySubmitted) {
-          let fieldName = "details";
-          if (alreadySubmitted.personalInfo?.aadhaarNumber === aadhaar) fieldName = "Aadhaar number";
-          else if (alreadySubmitted.contactInfo?.mobileNumber === phone) fieldName = "Mobile number";
-          else if (alreadySubmitted.contactInfo?.emailAddress?.toLowerCase() === email) fieldName = "Email address";
           return {
             success: false,
             isSubmitted: true,
-            error: `An application with this ${fieldName} has already been registered (${reg.name}, Application ID: ${alreadySubmitted.registrationId}). Under ART Act regulations, repeat registrations are not permitted.`,
-            registrationId: alreadySubmitted.registrationId,
+            error: GENERIC_DUPLICATE_REGISTRATION_ERROR,
           };
         }
       }
@@ -102,6 +127,11 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
         if (modified) {
           await existingDraft.save();
         }
+        await setDonorSessionCookie({
+          phone: donorSession.phone || phone,
+          aadhaar: donorSession.aadhaar || aadhaar,
+          registrationId: existingDraft.registrationId,
+        });
         return {
           success: true,
           registrationId: existingDraft.registrationId,
@@ -113,18 +143,19 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
 
     const registrationId = generateEggRegistrationId();
 
-    const rawAgentCode = (bodyData.agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : null) || "").trim().toUpperCase();
+    const rawAgentCode = (bodyData?.agentCode || (referral?.sourceReferralType === "Refer" ? referral?.patientOrDonorId : null) || "").toString().trim().toUpperCase();
     let linkedAgentId = null;
     if (rawAgentCode) {
       try {
+        const escapedCode = escapeRegex(rawAgentCode);
         const { Agent } = await import("@/models/Agent");
         const ag = await Agent.findOne({
           $or: [
             { referName: rawAgentCode },
             { agentCode: rawAgentCode },
-            { referName: new RegExp(`^${rawAgentCode}$`, "i") },
-            { agentCode: new RegExp(`^${rawAgentCode}$`, "i") },
-            { fullName: new RegExp(`^${rawAgentCode}$`, "i") }
+            { referName: new RegExp(`^${escapedCode}$`, "i") },
+            { agentCode: new RegExp(`^${escapedCode}$`, "i") },
+            { fullName: new RegExp(`^${escapedCode}$`, "i") }
           ]
         });
         if (ag) linkedAgentId = ag._id;
@@ -140,6 +171,7 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
       currentStep: 1,
       personalInfo: {
         ...personalInfo,
+        aadhaarNumber: aadhaar || personalInfo?.aadhaarNumber,
         gender: "Female",
       },
       contactInfo: {
@@ -150,6 +182,12 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
       referral: referral || {},
     });
 
+    await setDonorSessionCookie({
+      phone: donorSession.phone || phone,
+      aadhaar: donorSession.aadhaar || aadhaar,
+      registrationId,
+    });
+
     return {
       success: true,
       registrationId,
@@ -158,55 +196,63 @@ export async function createDraftEggRegistrationAction(bodyData: any) {
     };
   } catch (error: any) {
     console.error("Create draft egg registration error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to create egg donor draft registration." };
   }
-}
-
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export async function findEggDraftAction(identifier: string) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return {
+        success: false,
+        error: "Unauthorized: Please verify your mobile number via OTP to resume a draft.",
+      };
+    }
+
     await connectToDatabase();
-    const clean = identifier.trim();
-    if (!clean) {
-      return { success: false, error: "Please enter your Registration ID, Mobile Number, or Aadhaar." };
+    const clean = typeof identifier === "string" ? identifier.trim() : "";
+
+    // Only look up drafts belonging to the verified OTP session
+    const ownerFilter: any[] = [];
+    if (donorSession.phone && donorSession.phone.length === 10) {
+      ownerFilter.push({ "contactInfo.mobileNumber": donorSession.phone });
+    }
+    if (donorSession.aadhaar && donorSession.aadhaar.length === 12) {
+      ownerFilter.push({ "personalInfo.aadhaarNumber": donorSession.aadhaar });
+    }
+    if (ownerFilter.length === 0) {
+      return { success: false, error: "Unauthorized: Invalid donor session." };
     }
 
-    const cleanDigits = clean.replace(/[^0-9]/g, "");
-
-    const orClauses: any[] = [
-      { registrationId: clean },
-      { registrationId: new RegExp(`^${escapeRegex(clean)}$`, "i") },
-      { registrationId: new RegExp(escapeRegex(clean), "i") },
-    ];
-
-    if (cleanDigits.length >= 10) {
-      orClauses.push({ "contactInfo.mobileNumber": cleanDigits });
-      orClauses.push({ "contactInfo.mobileNumber": new RegExp(cleanDigits) });
+    const query: any = { $and: [{ $or: ownerFilter }] };
+    if (clean) {
+      const cleanDigits = normalizeDigits(clean);
+      const idMatch: any[] = [{ registrationId: new RegExp(`^${escapeRegex(clean)}$`, "i") }];
+      if (cleanDigits.length === 10) idMatch.push({ "contactInfo.mobileNumber": cleanDigits });
+      if (cleanDigits.length === 12) idMatch.push({ "personalInfo.aadhaarNumber": cleanDigits });
+      query.$and.push({ $or: idMatch });
     }
 
-    if (cleanDigits.length === 12) {
-      orClauses.push({ "personalInfo.aadhaarNumber": cleanDigits });
-    }
-
-    // 1. Look for an active DRAFT
     const draft = await EggDonorRegistration.findOne({
-      $or: orClauses,
+      ...query,
       status: "DRAFT",
     }).sort({ updatedAt: -1 });
 
     if (draft) {
+      await setDonorSessionCookie({
+        phone: donorSession.phone,
+        aadhaar: donorSession.aadhaar,
+        registrationId: draft.registrationId,
+      });
       return {
         success: true,
         registration: JSON.parse(JSON.stringify(draft)),
       };
     }
 
-    // 2. Check if a record exists but was already SUBMITTED or APPROVED
     const submitted = await EggDonorRegistration.findOne({
-      $or: orClauses,
+      ...query,
       status: { $ne: "DRAFT" },
     }).sort({ updatedAt: -1 });
 
@@ -219,11 +265,11 @@ export async function findEggDraftAction(identifier: string) {
 
     return {
       success: false,
-      error: "No incomplete draft found with this Registration ID, Mobile, or Aadhaar.",
+      error: "No incomplete draft found for your verified credentials.",
     };
   } catch (error: any) {
     console.error("Find egg draft error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to find egg donor draft." };
   }
 }
 
@@ -279,18 +325,60 @@ export async function getEggRegistrationAction(id: string) {
       };
     }
 
+    // Draft access requires verified OTP session ownership
+    const donorSession = await getDonorSession();
+    if (
+      !donorSession ||
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return {
+        success: false,
+        error: "Unauthorized: OTP verification is required to access this draft registration.",
+      };
+    }
+
     return {
       success: true,
       registration: JSON.parse(JSON.stringify(registration)),
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("Get egg registration error:", error);
+    return { success: false, error: "Failed to load egg donor registration." };
   }
 }
 
 export async function updateEggRegistrationStepAction(id: string, stepData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification is required." };
+    }
+
     await connectToDatabase();
+
+    const existing = await EggDonorRegistration.findOne({ registrationId: id });
+    if (!existing) {
+      return { success: false, error: "Egg donor registration not found." };
+    }
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: existing.registrationId,
+        mobileNumber: existing.contactInfo?.mobileNumber,
+        aadhaarNumber: existing.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return { success: false, error: "Forbidden: You are not authorized to update this registration." };
+    }
+
+    const safeStepData = stepData && typeof stepData === "object" ? stepData : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeStepData, existing);
+    if (!identityCheck.ok) {
+      return { success: false, error: identityCheck.error };
+    }
 
     const update: any = {};
     const allowedKeys = [
@@ -300,21 +388,29 @@ export async function updateEggRegistrationStepAction(id: string, stepData: any)
     ];
 
     for (const key of allowedKeys) {
-      if (stepData[key] !== undefined) {
-        if (typeof stepData[key] === "object" && !Array.isArray(stepData[key]) && stepData[key] !== null) {
-          for (const [subKey, subVal] of Object.entries(stepData[key])) {
+      if (safeStepData[key] !== undefined) {
+        if (typeof safeStepData[key] === "object" && !Array.isArray(safeStepData[key]) && safeStepData[key] !== null) {
+          for (const [subKey, subVal] of Object.entries(safeStepData[key])) {
             if (subVal !== undefined) {
               update[`${key}.${subKey}`] = subVal;
             }
           }
         } else {
-          update[key] = stepData[key];
+          update[key] = safeStepData[key];
         }
       }
     }
 
+    // Lock OTP-verified Aadhaar and mobile number
+    if (identityCheck.verifiedAadhaar) {
+      update["personalInfo.aadhaarNumber"] = identityCheck.verifiedAadhaar;
+    }
+    if (identityCheck.verifiedPhone) {
+      update["contactInfo.mobileNumber"] = identityCheck.verifiedPhone;
+    }
+
     // Auto-link Refer partner if Refer Name or code provided
-    const referIdToLink = update.agentCode || (stepData.referral?.sourceReferralType === "Refer" ? stepData.referral?.patientOrDonorId : null);
+    const referIdToLink = update.agentCode || (safeStepData.referral?.sourceReferralType === "Refer" ? safeStepData.referral?.patientOrDonorId : null);
     if (referIdToLink) {
       const cleanCode = String(referIdToLink).trim().toUpperCase();
       const escapedCode = escapeRegex(cleanCode);
@@ -364,17 +460,32 @@ export async function updateEggRegistrationStepAction(id: string, stepData: any)
       currentStep: updated.currentStep,
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("Update egg registration step error:", error);
+    return { success: false, error: "Failed to save egg donor registration progress." };
   }
 }
 
 export async function submitEggRegistrationAction(id: string, bodyData: any) {
   try {
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification is required." };
+    }
+
     await connectToDatabase();
 
     const registration = await EggDonorRegistration.findOne({ registrationId: id });
     if (!registration) {
       return { success: false, error: "Egg donor registration not found." };
+    }
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return { success: false, error: "Forbidden: You are not authorized to submit this registration." };
     }
 
     // Prevent duplicate submission and multiple agent stats increments
@@ -382,61 +493,116 @@ export async function submitEggRegistrationAction(id: string, bodyData: any) {
       return { success: false, error: "This registration has already been submitted and is currently under review." };
     }
 
+    const safeBody = bodyData && typeof bodyData === "object" ? bodyData : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      return { success: false, error: identityCheck.error };
+    }
+
     const allowedKeys = [
       "personalInfo", "contactInfo", "medicalInfo", "donorInfo",
       "labReports", "documents",
-      "emergencyContact", "consent", "referral", "agentCode",
+      "emergencyContact", "consent", "referral",
     ];
 
+    const mergedSections: Record<string, any> = {};
     for (const key of allowedKeys) {
-      if (bodyData[key]) {
-        (registration as any)[key] = {
-          ...((registration as any)[key]?.toObject?.() || (registration as any)[key] || {}),
-          ...bodyData[key],
-        };
+      const existingSection = (registration as any)[key]?.toObject?.() || (registration as any)[key] || {};
+      if (safeBody[key] && typeof safeBody[key] === "object" && !Array.isArray(safeBody[key])) {
+        mergedSections[key] = { ...existingSection, ...safeBody[key] };
+      } else {
+        mergedSections[key] = existingSection;
       }
     }
 
-    const finalAgentCode = bodyData.agentCode || (bodyData.referral?.sourceReferralType === "Refer" ? bodyData.referral?.patientOrDonorId : null);
+    mergedSections.personalInfo = {
+      ...(mergedSections.personalInfo || {}),
+      gender: "Female",
+      ...(identityCheck.verifiedAadhaar ? { aadhaarNumber: identityCheck.verifiedAadhaar } : {}),
+    };
+    mergedSections.contactInfo = {
+      ...(mergedSections.contactInfo || {}),
+      ...(identityCheck.verifiedPhone ? { mobileNumber: identityCheck.verifiedPhone } : {}),
+    };
+
+    const dupCheck = await checkDuplicateBeforeSubmit({
+      aadhaar: mergedSections.personalInfo?.aadhaarNumber,
+      phone: mergedSections.contactInfo?.mobileNumber,
+      email: mergedSections.contactInfo?.emailAddress,
+      excludeRegistrationId: registration.registrationId,
+    });
+    if (dupCheck.isDuplicate) {
+      return { success: false, isSubmitted: true, error: dupCheck.error };
+    }
+
+    const finalAgentCode =
+      safeBody.agentCode ||
+      (safeBody.referral?.sourceReferralType === "Refer" ? safeBody.referral?.patientOrDonorId : null) ||
+      registration.agentCode ||
+      null;
+
+    let resolvedAgent: any = null;
+    const setPayload: Record<string, any> = {
+      ...mergedSections,
+      status: "SUBMITTED",
+      currentStep: 9,
+      submittedAt: new Date(),
+    };
+
     if (finalAgentCode) {
       const cleanCode = String(finalAgentCode).trim().toUpperCase();
-      registration.agentCode = cleanCode;
+      const escapedCode = escapeRegex(cleanCode);
+      setPayload.agentCode = cleanCode;
       try {
         const { Agent } = await import("@/models/Agent");
-        const ag = await Agent.findOneAndUpdate(
-          {
-            $or: [
-              { referName: cleanCode },
-              { agentCode: cleanCode },
-              { referName: new RegExp(`^${cleanCode}$`, "i") },
-              { agentCode: new RegExp(`^${cleanCode}$`, "i") },
-              { fullName: new RegExp(`^${cleanCode}$`, "i") }
-            ]
-          },
-          { $inc: { "stats.totalEggDonors": 1 } },
-          { returnDocument: 'after' }
-        );
-        if (ag) {
-          registration.agentId = ag._id;
-          registration.agentCode = ag.referName || ag.agentCode;
+        resolvedAgent = await Agent.findOne({
+          $or: [
+            { referName: cleanCode },
+            { agentCode: cleanCode },
+            { referName: new RegExp(`^${escapedCode}$`, "i") },
+            { agentCode: new RegExp(`^${escapedCode}$`, "i") },
+            { fullName: new RegExp(`^${escapedCode}$`, "i") }
+          ]
+        }).select("_id referName agentCode").lean();
+        if (resolvedAgent) {
+          setPayload.agentId = resolvedAgent._id;
+          setPayload.agentCode = resolvedAgent.referName || resolvedAgent.agentCode;
         }
+      } catch (agErr) {
+        console.warn("Agent lookup warning:", agErr);
+      }
+    }
+
+    // Atomic state transition from DRAFT -> SUBMITTED prevents TOCTOU double submission
+    const submitted = await EggDonorRegistration.findOneAndUpdate(
+      { registrationId: id, status: "DRAFT" },
+      { $set: setPayload },
+      { returnDocument: "after" }
+    );
+
+    if (!submitted) {
+      return { success: false, error: "This registration has already been submitted and is currently under review." };
+    }
+
+    if (resolvedAgent?._id) {
+      try {
+        const { Agent } = await import("@/models/Agent");
+        await Agent.updateOne(
+          { _id: resolvedAgent._id },
+          { $inc: { "stats.totalEggDonors": 1 } }
+        );
       } catch (agErr) {
         console.warn("Agent stats update warning:", agErr);
       }
     }
 
-    registration.personalInfo.gender = "Female";
-    registration.status = "SUBMITTED";
-    registration.currentStep = 9;
-    await registration.save();
-
     // Create system notification
     try {
       const notif = await Notification.create({
         title: "New Egg Donor Registration",
-        message: `A new female oocyte donor registration (${registration.registrationId}) has been submitted by ${registration.personalInfo?.fullName || "Donor"}.`,
+        message: `A new female oocyte donor registration (${submitted.registrationId}) has been submitted by ${submitted.personalInfo?.fullName || "Donor"}.`,
         type: "REGISTRATION",
-        referenceId: registration.registrationId,
+        referenceId: submitted.registrationId,
       });
 
       const { pusherServer } = await import("@/lib/pusher");
@@ -445,27 +611,35 @@ export async function submitEggRegistrationAction(id: string, bodyData: any) {
       console.warn("Notification error:", e);
     }
 
-    // Process referral if applicable
-    if (bodyData.referral?.sourceReferralType) {
+    // Process referral if applicable (using merged draft + submit referral data)
+    const effectiveReferral = submitted.referral || safeBody.referral;
+    if (effectiveReferral?.sourceReferralType) {
       try {
+        const srcType = effectiveReferral.sourceReferralType;
+        const { rewardEligible, rewardAmount, rewardStatus } = await evaluateReferralReward(
+          "egg",
+          effectiveReferral,
+          setPayload.agentCode || finalAgentCode
+        );
+
         const { Referral } = await import("@/models/Referral");
         await Referral.findOneAndUpdate(
           { referredRegistrationId: id },
           {
             $set: {
-              sourceReferralType: bodyData.referral.sourceReferralType,
-              referrerName: bodyData.referral.referrerName || "Anonymous",
-              patientOrDonorId: bodyData.referral.patientOrDonorId,
-              mobileNumber: bodyData.referral.mobileNumber,
-              relationship: bodyData.referral.relationship,
-              clinicName: bodyData.referral.clinicName,
-              department: bodyData.referral.department,
-              employeeId: bodyData.referral.employeeId,
-              otherSourceDetails: bodyData.referral.otherSourceDetails,
-              referredDonorName: registration.personalInfo?.fullName || "Altruistic Donor",
-              rewardEligible: ["Existing Patient", "Existing Donor", "Staff Member", "Doctor / Clinic"].includes(bodyData.referral.sourceReferralType),
-              rewardAmount: ["Existing Patient", "Existing Donor", "Staff Member"].includes(bodyData.referral.sourceReferralType) ? 5000 : 2500,
-              rewardStatus: "Pending",
+              sourceReferralType: srcType,
+              referrerName: effectiveReferral.referrerName || "Anonymous",
+              patientOrDonorId: effectiveReferral.patientOrDonorId,
+              mobileNumber: effectiveReferral.mobileNumber,
+              relationship: effectiveReferral.relationship,
+              clinicName: effectiveReferral.clinicName,
+              department: effectiveReferral.department,
+              employeeId: effectiveReferral.employeeId,
+              otherSourceDetails: effectiveReferral.otherSourceDetails,
+              referredDonorName: submitted.personalInfo?.fullName || "Altruistic Donor",
+              rewardEligible,
+              rewardAmount,
+              rewardStatus,
             },
           },
           { upsert: true, returnDocument: 'after' }
@@ -477,10 +651,10 @@ export async function submitEggRegistrationAction(id: string, bodyData: any) {
 
     return {
       success: true,
-      registration: JSON.parse(JSON.stringify(registration)),
+      registration: JSON.parse(JSON.stringify(submitted)),
     };
   } catch (error: any) {
     console.error("Submit egg registration error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to submit egg donor registration." };
   }
 }

@@ -111,8 +111,8 @@ export default function ReferPartnerPage() {
       toast.error("Please enter a valid 10-digit mobile phone number.");
       return;
     }
-    if (!password.trim() || password.length < 4) {
-      toast.error("Please set a password / security PIN (minimum 4 characters).");
+    if (!password.trim() || password.trim().length < 8) {
+      toast.error("Please set a password of at least 8 characters.");
       return;
     }
     if (!city.trim()) {

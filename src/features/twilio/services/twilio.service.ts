@@ -2,14 +2,12 @@ import twilio from "twilio";
 
 const accountSid = process.env.TWILIO_ACCOUNT_SID;
 const authToken = process.env.TWILIO_AUTH_TOKEN;
-const whatsappSender =
-  process.env.TWILIO_WHATSAPP_NUMBER || "whatsapp:+917291870428";
-const messagingServiceSid =
-  process.env.TWILIO_MESSAGING_SERVICE_SID || "MGa9115efc971444244f6a01403f871257";
+const whatsappSender = process.env.TWILIO_WHATSAPP_NUMBER || "";
+const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID || "";
 const defaultAuthTemplateSid =
   process.env.TWILIO_WHATSAPP_AUTH_TEMPLATE_SID ||
   process.env.TWILIO_WHATSAPP_CONTENT_SID ||
-  "HX79fc8e0faf226129d2cf3ef80ce9e712";
+  "";
 
 export interface SendWhatsAppOptions {
   otpCode?: string;
@@ -63,12 +61,18 @@ export async function sendTwilioWhatsApp(
   const contentSid = options?.contentSid || (otp ? defaultAuthTemplateSid : undefined);
 
   if (!client) {
-    console.warn(
-      `[TWILIO WHATSAPP ERROR] Client not initialized. Cannot send WhatsApp message to: +${formattedTo}`
-    );
+    console.warn("[TWILIO WHATSAPP ERROR] Client not initialized. Cannot send WhatsApp message.");
     return {
       success: false,
       error: "WhatsApp service client not initialized.",
+    };
+  }
+
+  if (!messagingServiceSid && !whatsappSender) {
+    console.warn("[TWILIO WHATSAPP ERROR] Neither TWILIO_MESSAGING_SERVICE_SID nor TWILIO_WHATSAPP_NUMBER is configured.");
+    return {
+      success: false,
+      error: "WhatsApp sender configuration is missing.",
     };
   }
 
@@ -100,8 +104,8 @@ export async function sendTwilioWhatsApp(
         "[TWILIO WHATSAPP TEMPLATE FAILED]",
         tmplErr?.message || tmplErr
       );
-      // Fallback: try with direct 'from' sender if messagingServiceSid failed
-      if (messagingServiceSid && tmplErr?.code !== 21620) {
+      // Fallback: try with direct 'from' sender if messagingServiceSid failed and whatsappSender is configured
+      if (messagingServiceSid && whatsappSender && tmplErr?.code !== 21620) {
         try {
           const fallbackPayload: any = {
             from: whatsappSender,

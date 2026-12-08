@@ -24,11 +24,18 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { identifier, password } = body;
+    const { identifier, password } = body || {};
 
-    if (!identifier?.trim()) {
+    if (typeof identifier !== "string" || !identifier.trim()) {
       return NextResponse.json(
         { success: false, error: "Please enter your Refer Name or 10-digit Mobile Number." },
+        { status: 400 }
+      );
+    }
+
+    if (typeof password !== "string" || !password.trim()) {
+      return NextResponse.json(
+        { success: false, error: "Please enter your password to sign in." },
         { status: 400 }
       );
     }
@@ -62,9 +69,15 @@ export async function POST(req: Request) {
       );
     }
 
-    if (agent.status === "SUSPENDED") {
+    if (agent.status !== "ACTIVE") {
       return NextResponse.json(
-        { success: false, error: "This Refer Partner account is currently suspended. Please contact clinic support." },
+        {
+          success: false,
+          error:
+            agent.status === "PENDING_APPROVAL"
+              ? "This Refer Partner account is pending approval. Please wait for clinic activation."
+              : "This Refer Partner account is currently inactive or suspended. Please contact clinic support.",
+        },
         { status: 403 }
       );
     }
@@ -77,13 +90,6 @@ export async function POST(req: Request) {
           error: "Password not configured for this partner account. Please contact clinic support to initialize your password.",
         },
         { status: 403 }
-      );
-    }
-
-    if (!password?.trim()) {
-      return NextResponse.json(
-        { success: false, error: "Please enter your password to sign in." },
-        { status: 400 }
       );
     }
 
@@ -105,7 +111,6 @@ export async function POST(req: Request) {
       success: true,
       message: `Welcome back, ${agent.fullName}!`,
       agent: sanitizedAgent,
-      token,
     });
 
     // Set signed, secure httpOnly session cookie
@@ -129,6 +134,6 @@ export async function POST(req: Request) {
     return response;
   } catch (error: any) {
     console.error("[PARTNER LOGIN API ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to sign in. Please try again." }, { status: 500 });
   }
 }

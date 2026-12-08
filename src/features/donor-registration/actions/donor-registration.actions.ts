@@ -2,135 +2,112 @@
 
 import {
   createDraftRegistration,
-  createAdminRegistration,
   getRegistrationById,
   updateRegistrationStep,
   submitRegistration,
   deleteDraftRegistration,
-  getAdminRegistrations,
-  updateAdminRegistrationStatus,
-  getAdminRegistrationById,
-  patchAdminRegistrationFields,
 } from "../services/donor-registration.service";
-
-async function getSession() {
-  return null;
-}
+import { getDonorSession, setDonorSessionCookie } from "@/lib/donor-session";
 
 export async function createDraftRegistrationAction(donorType: string, bodyData: any) {
   try {
-    const result = await createDraftRegistration(donorType, bodyData);
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "OTP verification is required before creating a registration." };
+    }
+
+    // Bind draft creation strictly to the OTP-verified phone and Aadhaar
+    const rawAadhaar = String(bodyData?.personalInfo?.aadhaarNumber || "").replace(/\D/g, "");
+    const rawPhone = String(bodyData?.contactInfo?.mobileNumber || "").replace(/\D/g, "").slice(-10);
+    if (rawAadhaar && donorSession.aadhaar && rawAadhaar !== donorSession.aadhaar) {
+      return { success: false, error: "Forbidden: Aadhaar does not match verified OTP session." };
+    }
+    if (rawPhone && donorSession.phone && rawPhone !== donorSession.phone) {
+      return { success: false, error: "Forbidden: Mobile number does not match verified OTP session." };
+    }
+
+    const boundBodyData = {
+      ...(bodyData && typeof bodyData === "object" ? bodyData : {}),
+      personalInfo: {
+        ...(bodyData?.personalInfo || {}),
+        ...(donorSession.aadhaar ? { aadhaarNumber: donorSession.aadhaar } : {}),
+      },
+      contactInfo: {
+        ...(bodyData?.contactInfo || {}),
+        ...(donorSession.phone ? { mobileNumber: donorSession.phone } : {}),
+      },
+    };
+
+    const result = await createDraftRegistration(donorType, boundBodyData);
+    if (result?.registrationId) {
+      await setDonorSessionCookie({
+        phone: donorSession.phone,
+        aadhaar: donorSession.aadhaar,
+        registrationId: result.registrationId,
+      });
+    }
     return { success: true, ...result };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("[createDraftRegistrationAction] Error:", error);
+    return { success: false, error: "Failed to create draft registration." };
   }
 }
 
 export async function getRegistrationAction(id: string) {
   try {
-    const session = await getSession();
-    const result = await getRegistrationById(id, session);
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification required." };
+    }
+    const result = await getRegistrationById(id, { donorSession });
+    if (!result.authorized) {
+      return { success: false, error: "Forbidden: You do not have access to this registration." };
+    }
     return { success: true, ...result };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("[getRegistrationAction] Error:", error);
+    return { success: false, error: "Failed to load registration." };
   }
 }
 
 export async function updateRegistrationStepAction(id: string, bodyData: any) {
   try {
-    const session = await getSession();
-    const result = await updateRegistrationStep(id, bodyData, session);
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification required." };
+    }
+    const result = await updateRegistrationStep(id, bodyData, { donorSession });
     return { success: true, registration: result };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("[updateRegistrationStepAction] Error:", error);
+    return { success: false, error: "Failed to update registration." };
   }
 }
 
 export async function submitRegistrationAction(id: string, bodyData: any) {
   try {
-    const session = await getSession();
-    const result = await submitRegistration(id, bodyData, session);
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification required." };
+    }
+    const result = await submitRegistration(id, bodyData, { donorSession });
     return { success: true, registration: result };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("[submitRegistrationAction] Error:", error);
+    return { success: false, error: "Failed to submit registration." };
   }
 }
 
 export async function deleteDraftRegistrationAction(id: string) {
   try {
-    const session = await getSession();
-    const result = await deleteDraftRegistration(id, session);
+    const donorSession = await getDonorSession();
+    if (!donorSession) {
+      return { success: false, error: "Unauthorized: OTP verification required." };
+    }
+    const result = await deleteDraftRegistration(id, { donorSession });
     return { success: true, deleted: result };
   } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getAdminRegistrationsAction(filters: {
-  search?: string;
-  donorType?: string;
-  status?: string;
-  bloodGroup?: string;
-  hospital?: string;
-  page?: number;
-  limit?: number;
-}) {
-  try {
-    const session = await getSession();
-    const result = await getAdminRegistrations(filters, session);
-    return { success: true, ...result };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function updateAdminRegistrationStatusAction(bodyData: any) {
-  try {
-    const session = await getSession();
-    const result = await updateAdminRegistrationStatus(bodyData, session);
-    return { success: true, registration: result };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getAdminRegistrationByIdAction(id: string) {
-  try {
-    const session = await getSession();
-    const result = await getAdminRegistrationById(id, session);
-    return { success: true, registration: result };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function patchAdminRegistrationFieldsAction(id: string, updateObj: Record<string, any>) {
-  try {
-    const session = await getSession();
-    const result = await patchAdminRegistrationFields(id, updateObj, session);
-    return { success: true, registration: result };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function createAdminRegistrationAction(body: {
-  donorType: string;
-  fullName: string;
-  aadhaarNumber: string;
-  mobileNumber: string;
-  dateOfBirth?: string;
-  gender?: string;
-  bloodGroup?: string;
-  registrationSource?: "walk_in" | "admin_created";
-  createdByEmployee?: string;
-  adminNotes?: string;
-}) {
-  try {
-    const session = await getSession();
-    const result = await createAdminRegistration(body, session);
-    return { success: true, ...result };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+    console.error("[deleteDraftRegistrationAction] Error:", error);
+    return { success: false, error: "Failed to delete draft registration." };
   }
 }

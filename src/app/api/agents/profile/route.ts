@@ -16,10 +16,10 @@ export async function PATCH(req: Request) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { agentCode, bankDetails, email, agencyName, city, state } = body;
+    const { agentCode, bankDetails, email, agencyName, city, state } = body || {};
 
     // 2. Ensure partner can only update their own account
-    const targetCode = (agentCode || verifiedAgentCode).trim().toUpperCase();
+    const targetCode = (typeof agentCode === "string" && agentCode.trim() ? agentCode : verifiedAgentCode).trim().toUpperCase();
     if (targetCode !== verifiedAgentCode) {
       return NextResponse.json(
         { success: false, error: "Forbidden: You cannot modify another partner's banking details." },
@@ -31,25 +31,34 @@ export async function PATCH(req: Request) {
     if (!agent) {
       return NextResponse.json({ success: false, error: "Refer Partner not found." }, { status: 404 });
     }
+    if (agent.status !== "ACTIVE") {
+      return NextResponse.json(
+        { success: false, error: "This Refer Partner account is inactive or suspended. Please contact clinic support." },
+        { status: 403 }
+      );
+    }
 
-    if (bankDetails) {
+    if (bankDetails && typeof bankDetails === "object") {
       // Validate inputs
-      const cleanAcc = bankDetails.accountNumber ? String(bankDetails.accountNumber).replace(/[^0-9]/g, "") : "";
-      const cleanIfsc = bankDetails.ifscCode ? String(bankDetails.ifscCode).trim().toUpperCase() : "";
+      const cleanAcc = typeof bankDetails.accountNumber === "string" ? bankDetails.accountNumber.replace(/[^0-9]/g, "") : "";
+      const cleanIfsc = typeof bankDetails.ifscCode === "string" ? bankDetails.ifscCode.trim().toUpperCase() : "";
+      const cleanHolder = typeof bankDetails.accountHolderName === "string" ? bankDetails.accountHolderName.trim() : "";
+      const cleanBankName = typeof bankDetails.bankName === "string" ? bankDetails.bankName.trim() : "";
+      const cleanUpi = typeof bankDetails.upiId === "string" ? bankDetails.upiId.trim() : "";
 
       agent.bankDetails = {
-        accountHolderName: bankDetails.accountHolderName?.trim() || agent.bankDetails?.accountHolderName || agent.fullName,
-        bankName: bankDetails.bankName?.trim() || agent.bankDetails?.bankName || "",
+        accountHolderName: cleanHolder || agent.bankDetails?.accountHolderName || agent.fullName,
+        bankName: cleanBankName || agent.bankDetails?.bankName || "",
         accountNumber: cleanAcc || agent.bankDetails?.accountNumber || "",
         ifscCode: cleanIfsc || agent.bankDetails?.ifscCode || "",
-        upiId: bankDetails.upiId?.trim() || agent.bankDetails?.upiId || "",
+        upiId: cleanUpi || agent.bankDetails?.upiId || "",
       };
     }
 
-    if (email !== undefined) agent.email = email.trim().toLowerCase();
-    if (agencyName !== undefined) agent.agencyName = agencyName.trim();
-    if (city !== undefined) agent.city = city.trim();
-    if (state !== undefined) agent.state = state.trim();
+    if (typeof email === "string") agent.email = email.trim().toLowerCase();
+    if (typeof agencyName === "string") agent.agencyName = agencyName.trim();
+    if (typeof city === "string") agent.city = city.trim();
+    if (typeof state === "string") agent.state = state.trim();
 
     await agent.save();
 
@@ -63,6 +72,6 @@ export async function PATCH(req: Request) {
     });
   } catch (error: any) {
     console.error("[PARTNER PROFILE UPDATE ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to update partner profile." }, { status: 500 });
   }
 }

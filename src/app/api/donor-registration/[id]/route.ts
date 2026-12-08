@@ -3,16 +3,22 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { EggDonorRegistration } from "@/models/EggDonorRegistration";
 import { SpermDonorRegistration } from "@/models/SpermDonorRegistration";
 import { Notification } from "@/models/Notification";
+import { getDonorSession, isDonorSessionOwner } from "@/lib/donor-session";
+import {
+  checkDuplicateBeforeSubmit,
+  enforceVerifiedDonorIdentity,
+  evaluateReferralReward,
+} from "@/features/donor-registration/utils/registration-security";
 
 async function findRegistration(id: string) {
   if (id.startsWith("MED-SD") || id.startsWith("SPM")) {
     const doc = await SpermDonorRegistration.findOne({ registrationId: id });
-    if (doc) return { doc, model: SpermDonorRegistration };
+    if (doc) return { doc, model: SpermDonorRegistration, donorType: "sperm" as const };
   }
   const eggDoc = await EggDonorRegistration.findOne({ registrationId: id });
-  if (eggDoc) return { doc: eggDoc, model: EggDonorRegistration };
+  if (eggDoc) return { doc: eggDoc, model: EggDonorRegistration, donorType: "egg" as const };
   const spermDoc = await SpermDonorRegistration.findOne({ registrationId: id });
-  if (spermDoc) return { doc: spermDoc, model: SpermDonorRegistration };
+  if (spermDoc) return { doc: spermDoc, model: SpermDonorRegistration, donorType: "sperm" as const };
   return null;
 }
 
@@ -22,6 +28,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const donorSession = await getDonorSession(req);
+    if (!donorSession) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized: OTP verification required." },
+        { status: 401 }
+      );
+    }
+
     await connectToDatabase();
     const { id } = await params;
     const found = await findRegistration(id);
@@ -34,6 +48,19 @@ export async function GET(
     }
 
     const registration = found.doc;
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: You do not have access to this registration." },
+        { status: 403 }
+      );
+    }
+
     const sanitized = {
       registrationId: registration.registrationId,
       donorType: registration.donorType,
@@ -44,8 +71,9 @@ export async function GET(
 
     return NextResponse.json({ success: true, registration: sanitized });
   } catch (error: any) {
+    console.error("Get donor registration error:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to load registration." },
       { status: 500 }
     );
   }
@@ -57,6 +85,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const donorSession = await getDonorSession(req);
+    if (!donorSession) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized: OTP verification required." },
+        { status: 401 }
+      );
+    }
+
     await connectToDatabase();
     const { id } = await params;
     const body = await req.json();
@@ -70,10 +106,32 @@ export async function PATCH(
     }
 
     const registration = found.doc;
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: You do not have access to this registration." },
+        { status: 403 }
+      );
+    }
+
     if (registration.status !== "DRAFT") {
       return NextResponse.json(
         { success: false, error: "Registration is already submitted and locked." },
         { status: 400 }
+      );
+    }
+
+    const safeBody = body && typeof body === "object" ? body : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      return NextResponse.json(
+        { success: false, error: identityCheck.error },
+        { status: 403 }
       );
     }
 
@@ -87,22 +145,36 @@ export async function PATCH(
     const update: any = {};
 
     for (const key of allowedKeys) {
-      if (body[key] !== undefined) {
-        if (typeof body[key] === "object" && !Array.isArray(body[key]) && body[key] !== null) {
-          for (const [subKey, subVal] of Object.entries(body[key])) {
+      if (safeBody[key] !== undefined) {
+        if (typeof safeBody[key] === "object" && !Array.isArray(safeBody[key]) && safeBody[key] !== null) {
+          for (const [subKey, subVal] of Object.entries(safeBody[key])) {
             update[`${key}.${subKey}`] = subVal;
           }
         } else {
-          update[key] = body[key];
+          update[key] = safeBody[key];
         }
       }
     }
 
+    if (identityCheck.verifiedAadhaar) {
+      update["personalInfo.aadhaarNumber"] = identityCheck.verifiedAadhaar;
+    }
+    if (identityCheck.verifiedPhone) {
+      update["contactInfo.mobileNumber"] = identityCheck.verifiedPhone;
+    }
+
     const updatedRegistration = await found.model.findOneAndUpdate(
-      { registrationId: id },
+      { registrationId: id, status: "DRAFT" },
       { $set: update },
       { new: true, select: "registrationId donorType status currentStep updatedAt" }
     );
+
+    if (!updatedRegistration) {
+      return NextResponse.json(
+        { success: false, error: "Registration is already submitted and locked." },
+        { status: 400 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -117,7 +189,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error("Update donor registration error:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to update registration." },
       { status: 500 }
     );
   }
@@ -129,6 +201,14 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const donorSession = await getDonorSession(req);
+    if (!donorSession) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized: OTP verification required." },
+        { status: 401 }
+      );
+    }
+
     await connectToDatabase();
     const { id } = await params;
     const body = await req.json();
@@ -142,10 +222,32 @@ export async function PUT(
     }
 
     const registration = found.doc;
+    if (
+      !isDonorSessionOwner(donorSession, {
+        registrationId: registration.registrationId,
+        mobileNumber: registration.contactInfo?.mobileNumber,
+        aadhaarNumber: registration.personalInfo?.aadhaarNumber,
+      })
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: You do not have access to this registration." },
+        { status: 403 }
+      );
+    }
+
     if (registration.status !== "DRAFT") {
       return NextResponse.json(
         { success: false, error: "Registration is already submitted and locked." },
         { status: 400 }
+      );
+    }
+
+    const safeBody = body && typeof body === "object" ? body : {};
+    const identityCheck = enforceVerifiedDonorIdentity(donorSession, safeBody, registration);
+    if (!identityCheck.ok) {
+      return NextResponse.json(
+        { success: false, error: identityCheck.error },
+        { status: 403 }
       );
     }
 
@@ -154,21 +256,67 @@ export async function PUT(
       "labReports", "documents", "emergencyContact", "consent", "referral"
     ];
 
+    const mergedFields: Record<string, any> = {};
     for (const key of allowedKeys) {
-      if (body[key]) {
-        (registration as any)[key] = { ...(registration as any)[key]?.toObject?.() || (registration as any)[key], ...body[key] };
+      const existingSection = (registration as any)[key]?.toObject?.() || (registration as any)[key] || {};
+      if (safeBody[key] && typeof safeBody[key] === "object" && !Array.isArray(safeBody[key])) {
+        mergedFields[key] = { ...existingSection, ...safeBody[key] };
+      } else {
+        mergedFields[key] = existingSection;
       }
     }
 
-    registration.status = "SUBMITTED";
-    registration.currentStep = 3;
-    await registration.save();
+    if (identityCheck.verifiedAadhaar) {
+      mergedFields.personalInfo = {
+        ...(mergedFields.personalInfo || {}),
+        aadhaarNumber: identityCheck.verifiedAadhaar,
+      };
+    }
+    if (identityCheck.verifiedPhone) {
+      mergedFields.contactInfo = {
+        ...(mergedFields.contactInfo || {}),
+        mobileNumber: identityCheck.verifiedPhone,
+      };
+    }
+
+    const dupCheck = await checkDuplicateBeforeSubmit({
+      aadhaar: mergedFields.personalInfo?.aadhaarNumber,
+      phone: mergedFields.contactInfo?.mobileNumber,
+      email: mergedFields.contactInfo?.emailAddress,
+      excludeRegistrationId: registration.registrationId,
+    });
+    if (dupCheck.isDuplicate) {
+      return NextResponse.json(
+        { success: false, error: dupCheck.error },
+        { status: 409 }
+      );
+    }
+
+    const submittedRegistration = await found.model.findOneAndUpdate(
+      { registrationId: registration.registrationId, status: "DRAFT" },
+      {
+        $set: {
+          ...mergedFields,
+          status: "SUBMITTED",
+          currentStep: 3,
+          submittedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!submittedRegistration) {
+      return NextResponse.json(
+        { success: false, error: "Registration is already submitted and locked." },
+        { status: 400 }
+      );
+    }
 
     const notif = await Notification.create({
       title: "New Donor Registration",
-      message: `A new ${registration.donorType} donor registration (${registration.registrationId}) has been submitted.`,
+      message: `A new ${submittedRegistration.donorType} donor registration (${submittedRegistration.registrationId}) has been submitted.`,
       type: "REGISTRATION",
-      referenceId: registration.registrationId,
+      referenceId: submittedRegistration.registrationId,
     });
 
     try {
@@ -178,37 +326,26 @@ export async function PUT(
       console.error("Failed to push notification via Pusher:", pushErr);
     }
 
-    // Process referral reward if referral details are present
-    if (body.referral && body.referral.sourceReferralType) {
-      const { 
-        sourceReferralType, 
-        referrerName, 
-        patientOrDonorId, 
-        mobileNumber, 
-        relationship, 
-        clinicName, 
-        department, 
-        employeeId, 
-        otherSourceDetails 
-      } = body.referral;
-      
-      let rewardEligible = false;
-      let rewardAmount = 0;
-      let rewardStatus: "Pending" | "Approved" | "Paid" | "Cancelled" = "Pending";
-      
-      if (["Existing Patient", "Existing Donor", "Staff Member"].includes(sourceReferralType)) {
-        rewardEligible = true;
-        rewardAmount = 5000;
-        rewardStatus = "Pending";
-      } else if (["Doctor / Clinic", "Friend / Family"].includes(sourceReferralType)) {
-        rewardEligible = true;
-        rewardAmount = 2500;
-        rewardStatus = "Pending";
-      } else {
-        rewardEligible = false;
-        rewardAmount = 0;
-        rewardStatus = "Cancelled";
-      }
+    // Process referral reward using merged draft + submit referral details
+    const effectiveReferral = submittedRegistration.referral || safeBody.referral;
+    if (effectiveReferral && effectiveReferral.sourceReferralType) {
+      const {
+        sourceReferralType,
+        referrerName,
+        patientOrDonorId,
+        mobileNumber,
+        relationship,
+        clinicName,
+        department,
+        employeeId,
+        otherSourceDetails
+      } = effectiveReferral;
+
+      const { rewardEligible, rewardAmount, rewardStatus } = await evaluateReferralReward(
+        found.donorType,
+        effectiveReferral,
+        safeBody.agentCode || registration.agentCode
+      );
 
       const Referral = (await import("@/models/Referral")).Referral;
       await Referral.findOneAndUpdate(
@@ -224,7 +361,7 @@ export async function PUT(
             department,
             employeeId,
             otherSourceDetails,
-            referredDonorName: body.personalInfo?.fullName || registration.personalInfo?.fullName || "Altruistic Donor",
+            referredDonorName: submittedRegistration.personalInfo?.fullName || "Altruistic Donor",
             rewardEligible,
             rewardAmount,
             rewardStatus,
@@ -238,13 +375,13 @@ export async function PUT(
       const { triggerWorkflowNotifications } = await import("@/features/notifications/services/workflow-notification.service");
       await triggerWorkflowNotifications(
         "registration_completed",
-        registration.personalInfo?.fullName || "Donor Candidate",
-        registration.contactInfo?.mobileNumber || "",
+        submittedRegistration.personalInfo?.fullName || "Donor Candidate",
+        submittedRegistration.contactInfo?.mobileNumber || "",
         {
           registrationId: id,
-          email: registration.contactInfo?.emailAddress || "",
-          interest: registration.donorType || "sperm",
-          bloodGroup: registration.personalInfo?.bloodGroup || "N/A"
+          email: submittedRegistration.contactInfo?.emailAddress || "",
+          interest: submittedRegistration.donorType || found.donorType,
+          bloodGroup: submittedRegistration.personalInfo?.bloodGroup || "N/A"
         }
       );
     } catch (notifErr) {
@@ -255,16 +392,16 @@ export async function PUT(
       success: true,
       message: "Registration submitted successfully!",
       registration: {
-        registrationId: registration.registrationId,
-        donorType: registration.donorType,
-        status: registration.status,
-        currentStep: registration.currentStep,
+        registrationId: submittedRegistration.registrationId,
+        donorType: submittedRegistration.donorType,
+        status: submittedRegistration.status,
+        currentStep: submittedRegistration.currentStep,
       },
     });
   } catch (error: any) {
     console.error("Submit donor registration error:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to submit registration." },
       { status: 500 }
     );
   }

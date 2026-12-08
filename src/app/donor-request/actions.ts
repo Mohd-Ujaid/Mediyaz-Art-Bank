@@ -1,10 +1,11 @@
 "use server";
 
+import crypto from "crypto";
 import { connectToDatabase } from "@/lib/mongodb";
 import { DonorRequest } from "@/models/DonorRequest";
 import { donorRequestSchema } from "@/features/donor-request/donor-request.schema";
 import { headers } from "next/headers";
-import { checkRateLimit } from "@/lib/rate-limiter";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { triggerWorkflowNotifications } from "@/features/notifications/notification.service";
 
 export async function submitDonorRequestAction(formData: FormData) {
@@ -12,11 +13,7 @@ export async function submitDonorRequestAction(formData: FormData) {
     // Resolve client IP for rate limiting
     let ipAddress = "127.0.0.1";
     try {
-      const headerList = await headers();
-      ipAddress =
-        headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        headerList.get("x-real-ip") ||
-        "127.0.0.1";
+      ipAddress = getClientIp(await headers());
     } catch {
       // Headers fallback
     }
@@ -75,34 +72,49 @@ export async function submitDonorRequestAction(formData: FormData) {
       specialRequirements,
     } = validated.data;
 
-    // Generate unique requisition token
-    const uniqueSuffix = Math.floor(1000 + Math.random() * 9000);
+    // Generate collision-resistant requisition token with duplicate-key retry
     const year = new Date().getFullYear();
-    const requisitionNumber = `REQ-${year}-MED-${uniqueSuffix}`;
-
-    const newRequest = await DonorRequest.create({
-      requisitionNumber,
-      donorCode: donorCode || "General Match Request",
-      gameteType,
-      requestorType,
-      primaryContactName,
-      partnerName: partnerName || undefined,
-      phone,
-      email,
-      city,
-      state,
-      country: country || "India",
-      preferredBloodGroup: preferredBloodGroup || undefined,
-      treatingClinicName,
-      treatingDoctorName: treatingDoctorName || undefined,
-      clinicCity,
-      clinicArtRegNumber: clinicArtRegNumber || undefined,
-      gameteQuantity: gameteQuantity || undefined,
-      tentativeCycleDate: tentativeCycleDate || undefined,
-      specialRequirements: specialRequirements || undefined,
-      statutoryConsent: true,
-      status: "Pending Clinical Review",
-    });
+    let requisitionNumber = "";
+    let created = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const uniqueSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();
+      requisitionNumber = `REQ-${year}-MED-${uniqueSuffix}`;
+      try {
+        await DonorRequest.create({
+          requisitionNumber,
+          donorCode: donorCode || "General Match Request",
+          gameteType,
+          requestorType,
+          primaryContactName,
+          partnerName: partnerName || undefined,
+          phone,
+          email,
+          city,
+          state,
+          country: country || "India",
+          preferredBloodGroup: preferredBloodGroup || undefined,
+          treatingClinicName,
+          treatingDoctorName: treatingDoctorName || undefined,
+          clinicCity,
+          clinicArtRegNumber: clinicArtRegNumber || undefined,
+          gameteQuantity: gameteQuantity || undefined,
+          tentativeCycleDate: tentativeCycleDate || undefined,
+          specialRequirements: specialRequirements || undefined,
+          statutoryConsent: true,
+          status: "Pending Clinical Review",
+        });
+        created = true;
+        break;
+      } catch (createErr: any) {
+        if (createErr?.code === 11000 && attempt < 4) {
+          continue;
+        }
+        throw createErr;
+      }
+    }
+    if (!created) {
+      throw new Error("Failed to generate a unique requisition number.");
+    }
 
     // Send workflow notification (SMS/WhatsApp) if configured
     try {

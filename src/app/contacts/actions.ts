@@ -3,7 +3,7 @@
 import { connectToDatabase } from "@/lib/mongodb";
 import { ContactMessage } from "@/models/ContactMessage";
 import { headers } from "next/headers";
-import { checkRateLimit } from "@/lib/rate-limiter";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { sanitizeString } from "@/lib/sanitize";
 
 export interface ContactActionResponse {
@@ -32,7 +32,7 @@ export async function submitContactAction(
     let userAgent: string | undefined;
     try {
       const headerList = await headers();
-      ipAddress = headerList.get("x-forwarded-for")?.split(",")[0]?.trim() || headerList.get("x-real-ip") || "127.0.0.1";
+      ipAddress = getClientIp(headerList);
       userAgent = headerList.get("user-agent") || undefined;
     } catch {
       // Headers may not be available in all contexts

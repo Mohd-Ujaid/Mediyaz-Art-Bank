@@ -8,6 +8,11 @@ import { VerificationOtp } from "@/models/VerificationOtp";
 import { sendTwilioWhatsApp } from "@/features/twilio/services/twilio.service";
 import { headers } from "next/headers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+import {
+  DONOR_SESSION_COOKIE,
+  getDonorSessionCookieOptions,
+  signDonorSession,
+} from "@/lib/donor-session";
 
 // --- Rate Limit Configuration (Handled directly by Next.js) ---
 const MAX_SEND_ATTEMPTS = 3;      // Max OTP sends per 10 minutes per phone number
@@ -27,7 +32,7 @@ export async function POST(req: Request) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { action, phone, aadhaar, email, otp, registrationId, donorType } = body;
+    const { action, phone, aadhaar, email, otp, registrationId } = body || {};
 
     if (!action) {
       return NextResponse.json({ success: false, error: "Action is required." }, { status: 400 });
@@ -65,15 +70,11 @@ export async function POST(req: Request) {
         ],
       });
       if (previousDonorMatch) {
-        const isAadhaarMatch = previousDonorMatch.personalInfo?.aadhaarNumber === cleanAadhaar;
-        const matchedField = isAadhaarMatch ? "Aadhaar number" : "Mobile number";
         return NextResponse.json({
           success: false,
-          error: `This ${matchedField} is already registered in our records. Under ART Act regulations, repeat/duplicate registrations are strictly prohibited.`
+          error: "Registration cannot be initiated with the provided details. Under ART Act regulations, duplicate registrations are not permitted."
         }, { status: 400 });
       }
-
-      // --- NEXT.JS RATE LIMITING: Max 3 OTP sends per phone per 10 minutes ---
 
       // --- NEXT.JS RATE LIMITING: Max 3 OTP sends per phone per 10 minutes ---
       const existingOtp = await VerificationOtp.findOne({ phone: cleanPhone });
@@ -111,18 +112,9 @@ export async function POST(req: Request) {
 
         const duplicate = await reg.model.findOne(filter);
         if (duplicate) {
-          let matchedField = "credentials";
-          if (duplicate.personalInfo?.aadhaarNumber === cleanAadhaar) {
-            matchedField = "Aadhaar number";
-          } else if (duplicate.contactInfo?.mobileNumber === cleanPhone) {
-            matchedField = "Mobile number";
-          } else if (cleanEmail && duplicate.contactInfo?.emailAddress?.toLowerCase() === cleanEmail) {
-            matchedField = "Email address";
-          }
-
           return NextResponse.json({
             success: false,
-            error: `An application with this ${matchedField} has already been registered in the ART Registry. Under ART Act 2021 regulations, duplicate registrations are strictly prohibited.`
+            error: "Registration cannot be initiated with the provided details. Under ART Act regulations, duplicate registrations are not permitted."
           }, { status: 400 });
         }
 
@@ -136,7 +128,7 @@ export async function POST(req: Request) {
         if (otherDraft) {
           return NextResponse.json({
             success: false,
-            error: "This Mobile number is already registered with another active draft. Please provide your own unique mobile number."
+            error: "Registration cannot be initiated with the provided details. Please verify your information or contact support."
           }, { status: 400 });
         }
       }
@@ -165,11 +157,11 @@ export async function POST(req: Request) {
         });
       }
 
-      // Send OTP via Twilio WhatsApp API using Authentication Template SID HX79fc8e0faf226129d2cf3ef80ce9e712
+      // Send OTP via Twilio WhatsApp API using configured Authentication Template SID
       const messageBody = `Your Mediyaz verification OTP is: *${otpCode}*. This OTP is valid for 10 minutes. Please do not share this code with anyone.`;
       const waResult = await sendTwilioWhatsApp(cleanPhone, messageBody, {
         otpCode,
-        contentSid: process.env.TWILIO_WHATSAPP_AUTH_TEMPLATE_SID || "HX79fc8e0faf226129d2cf3ef80ce9e712",
+        contentSid: process.env.TWILIO_WHATSAPP_AUTH_TEMPLATE_SID || undefined,
         contentVariables: { "1": otpCode },
       });
 
@@ -248,18 +240,27 @@ export async function POST(req: Request) {
         }, { status: 400 });
       }
 
-      // OTP matched — delete the record (one-time use)
+      // OTP matched — delete the record (one-time use) and issue signed donor session cookie
+      // Never trust a caller-supplied registrationId without verifying ownership first.
+      const verifiedAadhaar = record.aadhaar || cleanAadhaar;
       await VerificationOtp.deleteMany({ phone: cleanPhone });
 
-      return NextResponse.json({
-        success: true,
-        message: "Mobile number and Aadhaar verified successfully via WhatsApp OTP."
+      const sessionToken = signDonorSession({
+        phone: cleanPhone,
+        aadhaar: verifiedAadhaar,
       });
+
+      const response = NextResponse.json({
+        success: true,
+        message: "Mobile number and Aadhaar verified successfully via WhatsApp OTP.",
+      });
+      response.cookies.set(DONOR_SESSION_COOKIE, sessionToken, getDonorSessionCookieOptions());
+      return response;
     }
 
     return NextResponse.json({ success: false, error: "Invalid action." }, { status: 400 });
   } catch (error: any) {
     console.error("[OTP ROUTE ERROR]", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to process OTP request." }, { status: 500 });
   }
 }

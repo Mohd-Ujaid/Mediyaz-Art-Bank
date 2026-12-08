@@ -6,13 +6,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   allowedDevOrigins: [
-    "192.168.1.6",
-    "192.168.1.6:3000",
-    "192.168.1.6:3001",
-    "192.168.1.6:3002",
-    "192.168.1.9",
-    "192.168.1.60",
-    "192.168.1.60:3000",
     "localhost",
     "localhost:3000",
     "localhost:3001",
@@ -40,9 +33,14 @@ const nextConfig: NextConfig = {
   },
 
   async headers() {
+    const isProd = process.env.NODE_ENV === "production";
+    const scriptSrc = isProd
+      ? "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com"
+      : "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com";
+
     const cspHeader = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://va.vercel-scripts.com",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' blob: data: https://mediyazartbank.com https://ik.imagekit.io https://images.unsplash.com",
       "font-src 'self' https://fonts.gstatic.com data:",

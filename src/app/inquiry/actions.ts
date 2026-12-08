@@ -5,15 +5,14 @@ import { DonorInquiry } from "@/models/DonorInquiry";
 import { triggerWorkflowNotifications } from "@/features/notifications/notification.service";
 import { inquirySchema } from "@/features/inquiry/inquiry.schema";
 import { headers } from "next/headers";
-import { checkRateLimit } from "@/lib/rate-limiter";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 
 export async function submitInquiryAction(formData: FormData) {
   try {
     // Resolve client IP for rate limiting
     let ipAddress = "127.0.0.1";
     try {
-      const headerList = await headers();
-      ipAddress = headerList.get("x-forwarded-for")?.split(",")[0]?.trim() || headerList.get("x-real-ip") || "127.0.0.1";
+      ipAddress = getClientIp(await headers());
     } catch {
       // Headers may not be available in all contexts
     }
