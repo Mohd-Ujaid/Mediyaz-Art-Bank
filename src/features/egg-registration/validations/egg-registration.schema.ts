@@ -108,6 +108,7 @@ export const eggDocumentsSchema = z.object({
   aadhaarBack: fileRefSchema.nullable().optional(),
   signature: fileRefSchema.nullable().optional(),
   husbandAadhaar: fileRefSchema.nullable().optional(),
+  husbandAadhaarBack: fileRefSchema.nullable().optional(),
   husbandPan: fileRefSchema.nullable().optional(),
   otherDocument: fileRefSchema.nullable().optional(),
 });

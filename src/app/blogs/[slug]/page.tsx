@@ -1,19 +1,8 @@
 import React from "react";
-import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Blog } from "@/models/Blog";
 import { INITIAL_BLOG_POSTS } from "@/lib/blogs-data";
-import { 
-  ArrowLeft, 
-  Calendar, 
-  Clock, 
-  ShieldCheck, 
-  BookOpen, 
-  User, 
-  Share2,
-} from "lucide-react";
 import BlogArticleClient from "./BlogArticleClient";
 import type { Metadata } from "next";
 
@@ -23,40 +12,50 @@ interface PageProps {
 
 async function getBlogData(slug: string) {
   try {
-    let rawBlog: any = null;
-    let rawRelated: any[] = [];
+    let rawBlog: Record<string, unknown> | null = null;
+    let rawRelated: Record<string, unknown>[] = [];
 
     try {
       await connectToDatabase();
-      rawBlog = await Blog.findOne({
+      rawBlog = (await Blog.findOne({
         slug,
         $or: [{ published: true }, { status: "PUBLISHED" }, { status: { $exists: false } }],
-      }).lean();
+      }).lean()) as Record<string, unknown> | null;
     } catch (dbErr) {
       console.warn("DB connection warning in getBlogData:", dbErr);
     }
 
     if (!rawBlog) {
-      rawBlog = INITIAL_BLOG_POSTS.find((p) => p.slug === slug);
+      rawBlog =
+        (INITIAL_BLOG_POSTS.find((p) => p.slug === slug) as unknown as Record<string, unknown>) ||
+        null;
     }
 
     if (!rawBlog) return null;
 
-    const plainContent = ((rawBlog as any).content || "").replace(/<[^>]+>/g, " ").replace(/[\r\n]+/g, " ").trim();
+    const rawContent = typeof rawBlog.content === "string" ? rawBlog.content : "";
+    const plainContent = rawContent.replace(/<[^>]+>/g, " ").replace(/[\r\n]+/g, " ").trim();
     const excerpt =
-      (rawBlog as any).excerpt ||
+      (typeof rawBlog.excerpt === "string" && rawBlog.excerpt) ||
       (plainContent.length > 170 ? plainContent.slice(0, 170) + "..." : plainContent);
     const wordCount = plainContent ? plainContent.split(/\s+/).length : 0;
-    const readTime = (rawBlog as any).readTime || `${Math.max(1, Math.ceil(wordCount / 200))} min read`;
-    const coverImage = (rawBlog as any).coverImage || (rawBlog as any).image || "/img/home.jpg";
+    const readTime =
+      (typeof rawBlog.readTime === "string" && rawBlog.readTime) ||
+      `${Math.max(1, Math.ceil(wordCount / 200))} min read`;
+    const coverImage =
+      (typeof rawBlog.coverImage === "string" && rawBlog.coverImage) ||
+      (typeof rawBlog.image === "string" && rawBlog.image) ||
+      "/img/home.webp";
 
     const blog = {
-      ...(rawBlog as any),
-      _id: (rawBlog as any)._id?.toString() || slug,
+      ...rawBlog,
+      _id: rawBlog._id ? String(rawBlog._id) : slug,
+      slug: String(rawBlog.slug || slug),
+      category: String(rawBlog.category || ""),
       coverImage,
       excerpt,
       readTime,
-      publishedAt: (rawBlog as any).publishedAt || (rawBlog as any).createdAt || new Date().toISOString(),
+      publishedAt: String(rawBlog.publishedAt || rawBlog.createdAt || new Date().toISOString()),
       author: {
         name: "Mediyaz ART Bank",
         role: "",
@@ -65,32 +64,40 @@ async function getBlogData(slug: string) {
     };
 
     try {
-      rawRelated = await Blog.find({
-        category: (blog as any).category,
-        slug: { $ne: (blog as any).slug },
+      rawRelated = (await Blog.find({
+        category: blog.category,
+        slug: { $ne: blog.slug },
         $or: [{ published: true }, { status: "PUBLISHED" }, { status: { $exists: false } }],
       })
         .limit(3)
-        .lean();
+        .lean()) as Record<string, unknown>[];
     } catch {
       rawRelated = [];
     }
 
     if (!rawRelated || rawRelated.length === 0) {
       rawRelated = INITIAL_BLOG_POSTS.filter(
-        (p) => p.category === (blog as any).category && p.slug !== (blog as any).slug
-      ).slice(0, 3);
+        (p) => p.category === blog.category && p.slug !== blog.slug
+      ).slice(0, 3) as unknown as Record<string, unknown>[];
     }
 
-    const related = rawRelated.map((r: any) => ({
-      title: r.title,
-      slug: r.slug,
-      category: r.category,
-      coverImage: r.coverImage || r.image || "/img/home.jpg",
-      excerpt: r.excerpt || (r.content ? r.content.replace(/<[^>]+>/g, " ").slice(0, 150) + "..." : ""),
-      readTime: r.readTime || "5 min read",
-      publishedAt: r.publishedAt || r.createdAt || new Date().toISOString(),
-    }));
+    const related = rawRelated.map((r) => {
+      const rContent = typeof r.content === "string" ? r.content : "";
+      return {
+        title: String(r.title || ""),
+        slug: String(r.slug || ""),
+        category: String(r.category || ""),
+        coverImage:
+          (typeof r.coverImage === "string" && r.coverImage) ||
+          (typeof r.image === "string" && r.image) ||
+          "/img/home.webp",
+        excerpt:
+          (typeof r.excerpt === "string" && r.excerpt) ||
+          (rContent ? rContent.replace(/<[^>]+>/g, " ").slice(0, 150) + "..." : ""),
+        readTime: (typeof r.readTime === "string" && r.readTime) || "5 min read",
+        publishedAt: String(r.publishedAt || r.createdAt || new Date().toISOString()),
+      };
+    });
 
     return {
       blog: JSON.parse(JSON.stringify(blog)),
@@ -128,4 +135,3 @@ export default async function BlogPostPage({ params }: PageProps) {
 
   return <BlogArticleClient blog={blog} related={related} />;
 }
-

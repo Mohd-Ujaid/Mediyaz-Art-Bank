@@ -6,19 +6,26 @@
 @layer base {
   :root {
     color-scheme: light;
-    --color-coral-text: #df4b3e; /* WCAG AA 4.6:1 contrast ratio against #ffffff */
+    --color-coral-text: #c53b2c; /* WCAG AA 5.5:1 contrast ratio against #ffffff */
     --color-brand-teal: #285b63;
     --brand-teal: #285b63;
     --brand-teal-dark: #1d3840;
-    --brand-teal-light: #edf3f1;
-    --brand-coral: #ff7468;
-    --brand-coral-hover: #ff5d50;
+    --brand-teal-deep: #162d34;
+    --brand-teal-light: #edf5f2;
+    --brand-ivory: #faf7f0;
+    --brand-terracotta: #c53b2c;
+    --brand-terracotta-hover: #a82f22;
+    --brand-gold: #d9b667;
+    --ink-primary: #162d34;
+    --ink-secondary: #41595f;
+    --ink-muted: #5d7379;
   }
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    caret-color: #285b63;
   }
 
   * {
@@ -105,6 +112,21 @@
   }
 }
 
+@keyframes scrollDownGlide {
+  0%, 100% {
+    transform: translateY(-2px);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+}
+
+.animate-scroll-down {
+  animation: scrollDownGlide 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
 .animate-fade-in {
   animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -113,23 +135,90 @@
   animation: slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Reduced motion preference */
+/* Reduced motion preference: keep smooth hover transitions while respecting scroll behavior */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.1s !important;
-    scroll-behavior: auto !important;
   }
 }
 
 /* Accessible focus visible utility */
 .focus-ring {
   @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#285d64] focus-visible:ring-offset-2;
+}
+
+.font-editorial {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+.font-body {
+  font-family: var(--font-dm-sans), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Unified clinical form field craft for donor registration wizards */
+.donor-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border-color: rgba(29, 56, 64, 0.18);
+  background-color: rgba(250, 247, 240, 0.45);
+  color: #162d34;
+  caret-color: #285b63;
+  font-size: 0.875rem;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.donor-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover:not(:focus):not([readonly]) {
+  border-color: rgba(40, 91, 99, 0.4);
+  background-color: rgba(250, 247, 240, 0.75);
+}
+
+.donor-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus {
+  background-color: #ffffff;
+  border-color: #285b63;
+  box-shadow: 0 0 0 3px rgba(40, 91, 99, 0.16);
+}
+
+.donor-wizard-form input[readonly] {
+  background-color: #edf5f2;
+  color: #162d34;
+}
+
+.donor-wizard-form select {
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border-color: rgba(29, 56, 64, 0.18);
+  background-color: rgba(250, 247, 240, 0.45);
+  color: #162d34;
+  font-size: 0.875rem;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.donor-wizard-form select:hover:not(:focus) {
+  border-color: rgba(40, 91, 99, 0.4);
+}
+
+.donor-wizard-form select:focus {
+  background-color: #ffffff;
+  border-color: #285b63;
+  box-shadow: 0 0 0 3px rgba(40, 91, 99, 0.16);
+}
+
+.donor-wizard-form textarea {
+  border-radius: 0.75rem;
+  border-color: rgba(29, 56, 64, 0.18);
+  background-color: rgba(250, 247, 240, 0.45);
+  color: #162d34;
+  caret-color: #285b63;
+  font-size: 0.875rem;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.donor-wizard-form textarea:hover:not(:focus) {
+  border-color: rgba(40, 91, 99, 0.4);
+}
+
+.donor-wizard-form textarea:focus {
+  background-color: #ffffff;
+  border-color: #285b63;
+  box-shadow: 0 0 0 3px rgba(40, 91, 99, 0.16);
 }

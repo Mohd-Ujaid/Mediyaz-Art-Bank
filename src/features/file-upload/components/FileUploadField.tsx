@@ -1,9 +1,7 @@
-/* eslint-disable jsx-a11y/alt-text */
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, X, FileText, Loader2, Eye } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Upload, X, FileText, Loader2, Eye, CheckCircle2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { FileRef } from "@/features/donor-registration/validations/donor-registration";
 import { SignatureCropperModal } from "./SignatureCropperModal";
@@ -74,7 +72,7 @@ export function FileUploadField({
         toast.error(msg.length > 120 ? msg.slice(0, 117) + "..." : msg);
         console.error("[Upload error]", data.error);
       }
-    } catch (err) {
+    } catch {
       toast.error("Network error during upload. Please check your connection.");
     } finally {
       setUploading(false);
@@ -110,15 +108,30 @@ export function FileUploadField({
     }
   };
 
+  const handleOpenPreview = () => {
+    if (!value?.url) return;
+    const url = value.url.startsWith("http")
+      ? value.url
+      : `${window.location.origin}${value.url}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   const isImage = value?.type?.startsWith("image/");
 
   return (
-    <div className="space-y-2">
-      <label className="block text-xs font-semibold text-slate-700 ">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#162d34]">
+          {label}
+          {required && <span className="text-[#c53b2c] ml-0.5">*</span>}
+        </span>
+        {!required && (
+          <span className="text-[11px] font-medium text-[#536c72]">Optional</span>
+        )}
+      </div>
+
       {description && (
-        <p className="text-[10px] text-slate-400">{description}</p>
+        <p className="text-[11px] text-[#536c72] leading-snug">{description}</p>
       )}
 
       <input
@@ -130,51 +143,79 @@ export function FileUploadField({
       />
 
       {value?.url ? (
-        <div className={`flex items-center gap-3 p-3 rounded-xl border ${
-          error 
-            ? "border-red-500 bg-red-50/50 " 
-            : "border-emerald-200  bg-emerald-50/50 "
-        }`}>
+        <div
+          className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+            error
+              ? "border-[#c53b2c]/40 bg-[#fdf1ef]/60"
+              : "border-[#285b63]/22 bg-[#faf7f0]/60 hover:border-[#285b63]/40"
+          }`}
+        >
           {isImage ? (
-            <img
-              src={value.url}
-              alt={value.name || "uploaded file"}
-              className="w-12 h-12 rounded-lg object-cover border border-slate-200"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-            />
+            <button
+              type="button"
+              onClick={handleOpenPreview}
+              aria-label={`Preview ${label}`}
+              className="w-14 h-14 rounded-lg bg-white border border-[#1d3840]/12 overflow-hidden flex items-center justify-center p-0.5 shrink-0 cursor-pointer hover:border-[#285b63] transition-colors"
+            >
+              <img
+                src={value.url}
+                alt={value.name || label}
+                className="max-h-full max-w-full object-contain rounded"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = "none";
+                }}
+              />
+            </button>
           ) : (
-            <div className="w-12 h-12 rounded-lg bg-blue-100  flex items-center justify-center">
-              <FileText className="w-5 h-5 text-blue-600" />
+            <div className="w-14 h-14 rounded-lg bg-[#edf5f2] border border-[#285b63]/15 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5 text-[#285b63]" aria-hidden="true" />
             </div>
           )}
+
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-slate-700  truncate">
+            <p className="text-xs font-semibold text-[#162d34] truncate" title={value.name}>
               {value.name}
             </p>
-            <p className="text-[10px] text-emerald-600">Uploaded ✓</p>
+            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#285b63] bg-[#edf5f2] px-2 py-0.5 rounded-full">
+              <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{uploading ? "Updating…" : "Uploaded"}</span>
+            </div>
           </div>
+
           <div className="flex items-center gap-1 shrink-0">
-            <Button
+            <button
               type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                const url = value.url.startsWith("http") ? value.url : `${window.location.origin}${value.url}`;
-                window.open(url, "_blank");
-              }}
-              className="h-7 w-7 p-0 rounded-lg"
+              onClick={handleOpenPreview}
+              aria-label={`View ${label}`}
+              title="Preview document"
+              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#41595f] hover:text-[#162d34] hover:bg-white border border-transparent hover:border-[#1d3840]/15 transition-colors cursor-pointer"
             >
-              <Eye className="w-3.5 h-3.5 text-slate-500" />
-            </Button>
-            <Button
+              <Eye className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
               type="button"
-              size="sm"
-              variant="ghost"
+              onClick={() => !uploading && fileInputRef.current?.click()}
+              disabled={uploading}
+              aria-label={`Replace ${label}`}
+              title="Replace file"
+              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#285b63] hover:text-[#162d34] hover:bg-white border border-transparent hover:border-[#1d3840]/15 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {uploading ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={handleRemove}
-              className="h-7 w-7 p-0 rounded-lg text-red-500 hover:bg-red-50"
+              disabled={uploading}
+              aria-label={`Remove ${label}`}
+              title="Remove file"
+              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#c53b2c] hover:text-[#a82f22] hover:bg-[#fdf1ef] transition-colors cursor-pointer disabled:opacity-50"
             >
-              <X className="w-3.5 h-3.5" />
-            </Button>
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       ) : (
@@ -182,25 +223,37 @@ export function FileUploadField({
           type="button"
           onClick={() => !uploading && fileInputRef.current?.click()}
           disabled={uploading}
-          className={`w-full p-4 rounded-xl border-2 border-dashed transition-colors text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-            error 
-              ? "border-red-500 hover:border-red-600 bg-red-500/5 text-red-600" 
-              : "border-slate-200  hover:border-blue-400 :border-blue-600"
+          className={`focus-ring w-full px-4 py-5 rounded-xl border border-dashed transition-colors flex flex-col items-center justify-center text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            error
+              ? "border-[#c53b2c]/50 bg-[#fdf1ef]/50 hover:bg-[#fdf1ef]"
+              : "border-[#1d3840]/22 bg-[#faf7f0]/50 hover:border-[#285b63] hover:bg-[#edf5f2]/60"
           }`}
         >
-          {uploading ? (
-            <Loader2 className="w-6 h-6 text-blue-500 mx-auto animate-spin" />
-          ) : (
-            <Upload className={`w-6 h-6 mx-auto ${error ? "text-red-400" : "text-slate-400"}`} />
-          )}
-          <p className="text-xs font-medium text-slate-500 mt-2">
-            {uploading ? "Uploading..." : `Click to upload ${label}`}
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center mb-2.5 ${
+              error
+                ? "bg-[#fdf1ef] text-[#c53b2c]"
+                : "bg-[#edf5f2] text-[#285b63]"
+            }`}
+          >
+            {uploading ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Upload className="w-5 h-5" aria-hidden="true" />
+            )}
+          </div>
+          <p className="text-xs font-semibold text-[#162d34]">
+            {uploading ? "Uploading document…" : `Click to upload ${label}`}
           </p>
-          <p className="text-[10px] text-slate-400 mt-0.5">PDF, JPG, PNG up to 10MB</p>
+          <p className="text-[11px] text-[#536c72] mt-0.5">
+            JPG, PNG or WEBP &middot; Max 10 MB
+          </p>
         </button>
       )}
 
-      {error && <p className="text-[10px] text-red-500 mt-1">{error}</p>}
+      {error && (
+        <p className="text-[11px] font-medium text-[#c53b2c] mt-1">{error}</p>
+      )}
 
       {cropperOpen && originalFile && (
         <SignatureCropperModal

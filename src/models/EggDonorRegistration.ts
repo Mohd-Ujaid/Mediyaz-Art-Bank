@@ -96,6 +96,7 @@ export interface IEggDonorRegistration extends Document {
     aadhaarBack?: IDonorFileRef;
     signature?: IDonorFileRef;
     husbandAadhaar?: IDonorFileRef;
+    husbandAadhaarBack?: IDonorFileRef;
     husbandPan?: IDonorFileRef;
     otherDocument?: IDonorFileRef;
   };
@@ -192,7 +193,7 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
       spouseEducation: { type: String, default: "" },
       dateOfBirth: { type: String, default: "" },
       age: { type: Number },
-      maritalStatus: { type: String, default: "Married" },
+      maritalStatus: { type: String, default: "" },
       bloodGroup: { type: String, default: "" },
       education: { type: String, default: "" },
       occupation: { type: String, default: "" },
@@ -229,13 +230,13 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
       previousSurgeries: { type: String, default: "" },
       allergies: { type: String, default: "" },
       currentMedications: { type: String, default: "" },
-      diabetes: { type: String, default: "No" },
-      hypertension: { type: String, default: "No" },
-      smokingStatus: { type: String, default: "Never" },
-      alcoholConsumption: { type: String, default: "Never" },
-      drugUse: { type: String, default: "Never" },
+      diabetes: { type: String, default: "" },
+      hypertension: { type: String, default: "" },
+      smokingStatus: { type: String, default: "" },
+      alcoholConsumption: { type: String, default: "" },
+      drugUse: { type: String, default: "" },
       geneticDisorders: { type: String, default: "" },
-      childAbnormalityHistory: { type: String, default: "No" },
+      childAbnormalityHistory: { type: String, default: "" },
       psychologicalHistory: { type: String, default: "" },
       infectiousDiseases: { type: String, default: "" },
       fertilityHistory: { type: String, default: "" },
@@ -244,7 +245,7 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
     donorInfo: {
       menstrualCycleDetails: { type: String, default: "" },
       pregnancyHistory: { type: String, default: "" },
-      previousEggDonation: { type: String, default: "No" },
+      previousEggDonation: { type: String, default: "" },
       ivfHistory: { type: String, default: "" },
       ovarianReserve: { type: String, default: "" },
       hormonalTestDetails: { type: String, default: "" },
@@ -269,6 +270,7 @@ const EggDonorRegistrationSchema = new Schema<IEggDonorRegistration>(
       aadhaarBack: fileRefSubSchema,
       signature: fileRefSubSchema,
       husbandAadhaar: fileRefSubSchema,
+      husbandAadhaarBack: fileRefSubSchema,
       husbandPan: fileRefSubSchema,
       otherDocument: fileRefSubSchema,
     },

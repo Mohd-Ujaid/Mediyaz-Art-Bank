@@ -8,8 +8,12 @@ export function DonorCatalogPageShell(props: { initialGameteType?: GameteFilter 
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#edf3f1]/30 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-t-[#285b63] border-slate-200 rounded-full animate-spin" />
+        <div
+          role="status"
+          className="font-body min-h-screen bg-[#faf7f0] flex flex-col items-center justify-center gap-3"
+        >
+          <div className="w-9 h-9 border-[3px] border-[#1d3840]/12 border-t-[#285b63] rounded-full animate-spin" />
+          <span className="text-sm text-[#536c72]">Loading verified donor catalog…</span>
         </div>
       }
     >

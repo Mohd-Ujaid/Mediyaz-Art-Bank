@@ -15,8 +15,6 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-  Move,
-  Sliders,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -56,7 +54,7 @@ export function SignatureCropperModal({
   >(isSignature ? "3:1" : isPhoto ? "1:1" : "4:3");
 
   // Responsive UI Crop Box Dimensions
-  const [cropBoxWidth, setCropBoxWidth] = useState(300);
+  const [cropBoxWidth, setCropBoxWidth] = useState(320);
 
   useEffect(() => {
     const handleResize = () => {
@@ -64,9 +62,13 @@ export function SignatureCropperModal({
       if (screenWidth < 360) {
         setCropBoxWidth(220);
       } else if (screenWidth < 400) {
-        setCropBoxWidth(255);
-      } else if (screenWidth < 450) {
-        setCropBoxWidth(280);
+        setCropBoxWidth(260);
+      } else if (screenWidth < 460) {
+        setCropBoxWidth(290);
+      } else if (screenWidth >= 1024 && !isPhoto) {
+        setCropBoxWidth(360);
+      } else if (screenWidth >= 768 && !isPhoto) {
+        setCropBoxWidth(330);
       } else {
         setCropBoxWidth(300);
       }
@@ -74,7 +76,7 @@ export function SignatureCropperModal({
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [isPhoto]);
 
   let cropBoxHeight = Math.round(cropBoxWidth * 0.75); // default 4:3
   if (selectedRatio === "3:1") cropBoxHeight = Math.round(cropBoxWidth / 3);
@@ -95,7 +97,6 @@ export function SignatureCropperModal({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [removeBackground, setRemoveBackground] = useState(isSignature);
-  const [contrastThreshold, setContrastThreshold] = useState(150); // range: 100 to 240, default 150 (cleaner separation by default)
 
   const imgRef = useRef<HTMLImageElement>(null);
   const dragStart = useRef({ x: 0, y: 0 });
@@ -117,7 +118,7 @@ export function SignatureCropperModal({
     const scaleX = cropBoxWidth / imageSize.width;
     const scaleY = cropBoxHeight / imageSize.height;
     const initialScale = Math.max(scaleX, scaleY);
-    setBaseScale(initialScale);
+    queueMicrotask(() => setBaseScale(initialScale));
   }, [cropBoxHeight, cropBoxWidth, imageSize.width, imageSize.height]);
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -151,7 +152,6 @@ export function SignatureCropperModal({
     setIsDragging(false);
   };
 
-  // Touch handlers
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       handleStart(e.touches[0].clientX, e.touches[0].clientY);
@@ -164,7 +164,6 @@ export function SignatureCropperModal({
     }
   };
 
-  // Mouse handlers
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     handleStart(e.clientX, e.clientY);
@@ -174,13 +173,21 @@ export function SignatureCropperModal({
     handleMove(e.clientX, e.clientY);
   };
 
-  // Reset adjustments
   const handleReset = () => {
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     setRotation(0);
-    setContrastThreshold(150);
+    setRemoveBackground(isSignature);
     toast.success("Adjustments reset");
+  };
+
+  const rotateBy = (delta: number) => {
+    setRotation((prev) => {
+      const next = prev + delta;
+      if (next > 180) return next - 360;
+      if (next < -180) return next + 360;
+      return next;
+    });
   };
 
   // Perform canvas cropping and output cropped file
@@ -196,35 +203,20 @@ export function SignatureCropperModal({
     const ctx = canvas.getContext("2d");
 
     if (!ctx) {
-      toast.error("Failed to generate signature crop context");
+      toast.error("Failed to generate crop context");
       return;
     }
 
-    // Clear canvas and fill with white.
-    // White background on white document page = invisible box, AND prevents
-    // @react-pdf/renderer from tiling the image (a known react-pdf bug with transparent PNGs).
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const S = canvas.width / cropBoxWidth; // ratio of output canvas to UI crop box
-
-    // 1. Move context origin to the center of the canvas
+    const S = canvas.width / cropBoxWidth;
     ctx.translate(canvas.width / 2, canvas.height / 2);
-
-    // 2. Translate by the dragged offset, converted to canvas pixel units
     ctx.translate(offset.x * S, offset.y * S);
-
-    // 3. Rotate around the new center
     ctx.rotate((rotation * Math.PI) / 180);
-
-    // 4. Scale by zoom only — S is already baked into drawWidth/drawHeight below
     ctx.scale(zoom, zoom);
 
-    // 5. Draw image in canvas-pixel units.
-    //    baseScale fills the 300px UI crop box, so multiply by S to get canvas pixels.
-    //    This means ctx.drawImage draws the image at the correct canvas size,
-    //    and zoom applies uniformly without accidentally doubling the image.
     const drawWidth = imageSize.width * baseScale * S;
     const drawHeight = imageSize.height * baseScale * S;
     ctx.drawImage(
@@ -235,65 +227,113 @@ export function SignatureCropperModal({
       drawHeight,
     );
 
-    // Isolate signature ink — make background white (not transparent).
-    // Transparent PNGs cause @react-pdf/renderer to tile the image (rendering it twice).
-    // White background is invisible on the document's white pages.
     if (removeBackground) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const width = canvas.width;
+      const height = canvas.height;
+      const imgData = ctx.getImageData(0, 0, width, height);
       const data = imgData.data;
+      const totalPixels = width * height;
 
-      const thresholdBg = contrastThreshold;
-      const thresholdFg = Math.max(0, contrastThreshold - 30);
+      // 1. Compute perceptual grayscale luminance & histogram for global paper level
+      const lum = new Float32Array(totalPixels);
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < totalPixels; i++) {
+        const idx = i * 4;
+        const a = data[idx + 3];
+        const v =
+          a === 0
+            ? 255
+            : 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        lum[i] = v;
+        hist[Math.min(255, Math.max(0, Math.round(v)))]++;
+      }
 
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        const a = data[i + 3];
-
-        // Already transparent — make white (canvas was pre-filled white, so this shouldn't occur)
-        if (a === 0) {
-          data[i] = 255;
-          data[i + 1] = 255;
-          data[i + 2] = 255;
-          data[i + 3] = 255;
-          continue;
+      // 85th-percentile brightness approximates the paper/background level
+      let cumulative = 0;
+      const targetCount = totalPixels * 0.85;
+      let paperLum = 220;
+      for (let b = 0; b < 256; b++) {
+        cumulative += hist[b];
+        if (cumulative >= targetCount) {
+          paperLum = b;
+          break;
         }
+      }
 
-        // Calculate luminance (brightness)
-        const v = 0.299 * r + 0.587 * g + 0.114 * b;
+      // 2. Build summed-area table (integral image) for fast local background estimation
+      const stride = width + 1;
+      const integral = new Float64Array(stride * (height + 1));
+      for (let y = 0; y < height; y++) {
+        let rowSum = 0;
+        const rowOffset = y * width;
+        const intRow = (y + 1) * stride;
+        const prevRow = y * stride;
+        for (let x = 0; x < width; x++) {
+          rowSum += lum[rowOffset + x];
+          integral[intRow + x + 1] = integral[prevRow + x + 1] + rowSum;
+        }
+      }
 
-        if (v >= thresholdBg) {
-          // Light / background pixel → clean white (matches document background)
-          data[i] = 255;
-          data[i + 1] = 255;
-          data[i + 2] = 255;
-          data[i + 3] = 255;
-        } else {
-          // Dark ink pixel → black/dark gray, fully opaque
-          let ratio = 1;
-          if (v > thresholdFg) {
-            ratio = (thresholdBg - v) / (thresholdBg - thresholdFg);
+      // 3. Adaptive local thresholding: removes shadows, colored/gray paper, and uneven lighting
+      const radius = 24;
+      const lowDelta = 18;
+      const highDelta = 46;
+
+      for (let y = 0; y < height; y++) {
+        const y1 = Math.max(0, y - radius);
+        const y2 = Math.min(height - 1, y + radius);
+        const intY1 = y1 * stride;
+        const intY2 = (y2 + 1) * stride;
+
+        for (let x = 0; x < width; x++) {
+          const x1 = Math.max(0, x - radius);
+          const x2 = Math.min(width - 1, x + radius);
+          const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+          const localMean =
+            (integral[intY2 + x2 + 1] -
+              integral[intY1 + x2 + 1] -
+              integral[intY2 + x1] +
+              integral[intY1 + x1]) /
+            area;
+
+          const p = y * width + x;
+          const idx = p * 4;
+          const localBg = Math.max(localMean, paperLum * 0.82);
+          const delta = localBg - lum[p];
+
+          if (delta <= lowDelta) {
+            // Paper / background / shadow -> pure opaque white (safe for @react-pdf/renderer)
+            data[idx] = 255;
+            data[idx + 1] = 255;
+            data[idx + 2] = 255;
+            data[idx + 3] = 255;
+          } else if (delta >= highDelta) {
+            // Definite signature ink -> crisp dark ink
+            data[idx] = 18;
+            data[idx + 1] = 24;
+            data[idx + 2] = 28;
+            data[idx + 3] = 255;
+          } else {
+            // Smooth anti-aliased edge transition
+            const t = (delta - lowDelta) / (highDelta - lowDelta);
+            const gray = Math.round(255 - t * (255 - 18));
+            data[idx] = gray;
+            data[idx + 1] = gray;
+            data[idx + 2] = Math.min(255, gray + 4);
+            data[idx + 3] = 255;
           }
-          const grayValue = Math.round(255 * (1 - ratio));
-          data[i] = grayValue;
-          data[i + 1] = grayValue;
-          data[i + 2] = grayValue;
-          data[i + 3] = 255; // fully opaque — no transparency that could confuse react-pdf
         }
       }
       ctx.putImageData(imgData, 0, 0);
     }
 
-    // Convert to png
     canvas.toBlob((blob) => {
       if (!blob) {
         toast.error("Error cropping image");
         return;
       }
-      // Ensure the filename has a .png extension to match the PNG mime type
       const lastDotIndex = file.name.lastIndexOf(".");
       const baseName =
         lastDotIndex !== -1 ? file.name.substring(0, lastDotIndex) : file.name;
@@ -307,325 +347,314 @@ export function SignatureCropperModal({
   const renderedWidth = imageSize.width * baseScale;
   const renderedHeight = imageSize.height * baseScale;
 
-  // Calculate opacity/contrast filter for the real-time preview
   const previewFilter = removeBackground
-    ? `grayscale(1) contrast(${1 + (240 - contrastThreshold) / 100}) brightness(${1.0 + (180 - contrastThreshold) / 350})`
+    ? "grayscale(1) contrast(2.2) brightness(1.15)"
     : "none";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] max-w-[420px] p-4 sm:p-6 gap-4 sm:gap-6 rounded-2xl bg-white  shadow-2xl border border-slate-100  animate-in fade-in-50 zoom-in-95 duration-200 overflow-y-auto max-h-[96vh]">
-        <DialogHeader className="space-y-1">
-          <DialogTitle className="text-lg font-bold text-slate-800  flex items-center gap-2">
+      <DialogContent className="w-[95vw] max-w-[460px] md:max-w-[780px] lg:max-w-[840px] p-5 sm:p-6 gap-4 sm:gap-5 rounded-2xl bg-white border border-[#1d3840]/15 shadow-2xl overflow-y-auto max-h-[94vh]">
+        <DialogHeader className="space-y-1 text-left">
+          <DialogTitle className="font-editorial text-xl font-semibold text-[#162d34]">
             {isSignature
               ? "Adjust Signature"
               : isPhoto
                 ? "Adjust Passport Photo"
                 : "Adjust Document"}
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-500 ">
+          <DialogDescription className="text-xs text-[#536c72] leading-relaxed">
             {isSignature
-              ? "Adjust your signature to fit perfectly in the box. Drag to move, use sliders to zoom, rotate, and clean background."
+              ? "Drag inside the frame to position your signature, then zoom, rotate, or clean the background."
               : isPhoto
-                ? "Adjust your photo to fit inside the square. Drag to move, use sliders to zoom and rotate."
-                : "Adjust your document image to fit inside the crop box. Drag to move, use sliders to zoom and rotate."}
+                ? "Drag inside the frame to center your face, then adjust zoom or rotation."
+                : "Drag inside the frame to align all four edges of your document, then zoom or rotate."}
           </DialogDescription>
         </DialogHeader>
 
-        {/* Viewport & Crop area */}
-        <div
-          style={{
-            ...(removeBackground ? checkerboardStyle : {}),
-            height: isSignature ? "220px" : isPhoto ? "360px" : "300px",
-          }}
-          className="relative w-full bg-slate-950/95  rounded-xl overflow-hidden flex items-center justify-center select-none border border-slate-200 "
-        >
-          {imageSrc ? (
-            <div
-              className="absolute inset-0 flex items-center justify-center touch-none"
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleEnd}
-              onMouseLeave={handleEnd}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleEnd}
-            >
-              <img
-                ref={imgRef}
-                src={imageSrc}
-                alt={
-                  isSignature
-                    ? "Signature to adjust"
-                    : isPhoto
-                      ? "Photo to adjust"
-                      : "Document to adjust"
-                }
-                onLoad={handleImageLoad}
-                style={{
-                  width: `${renderedWidth}px`,
-                  height: `${renderedHeight}px`,
-                  transform: `translate(-50%, -50%) translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${rotation}deg) scale(${zoom})`,
-                  transformOrigin: "center center",
-                  maxWidth: "none",
-                  maxHeight: "none",
-                  mixBlendMode: removeBackground ? "multiply" : "normal",
-                  filter: previewFilter,
-                }}
-                className={`absolute left-1/2 top-1/2 select-none pointer-events-none transition-all duration-75 ${
+        {/* Responsive Split: Vertical on Mobile, Horizontal (Left Preview | Right Controls & Actions) on Tablet & Desktop */}
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_290px] lg:grid-cols-[1fr_310px] gap-5 md:gap-6 items-stretch">
+          {/* Left Side: Viewport & Clean Crop Frame */}
+          <div
+            style={{
+              ...(removeBackground ? checkerboardStyle : {}),
+            }}
+            className={`relative w-full bg-[#0f1f24] rounded-xl overflow-hidden flex items-center justify-center select-none border border-[#1d3840]/15 ${
+              isSignature
+                ? "h-[210px] md:h-full md:min-h-[300px]"
+                : isPhoto
+                  ? "h-[330px] md:h-full md:min-h-[360px]"
+                  : "h-[280px] md:h-full md:min-h-[350px]"
+            }`}
+          >
+            {imageSrc ? (
+              <div
+                className={`absolute inset-0 flex items-center justify-center touch-none ${
                   isDragging ? "cursor-grabbing" : "cursor-grab"
                 }`}
-              />
-            </div>
-          ) : (
-            <div className="text-slate-400 text-xs animate-pulse">
-              Loading image...
-            </div>
-          )}
-
-          {/* Semi-transparent dark overlay with center clear box */}
-          <div className="absolute inset-0 pointer-events-none flex flex-col">
-            {/* Top mask */}
-            <div className="flex-1 bg-black/60 w-full" />
-            <div
-              className="flex w-full"
-              style={{ height: `${cropBoxHeight}px` }}
-            >
-              {/* Left mask */}
-              <div className="bg-black/60 flex-1" />
-              {/* Crop box cutout */}
-              <div
-                style={{
-                  width: `${cropBoxWidth}px`,
-                  height: `${cropBoxHeight}px`,
-                }}
-                className="border-2 border-dashed border-emerald-500 rounded-md relative shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]"
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleEnd}
+                onMouseLeave={handleEnd}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleEnd}
               >
-                {/* Subtle visual guides */}
-                <div className="absolute top-1 left-2 text-[9px] font-semibold text-emerald-400/90 tracking-wide uppercase">
-                  {isSignature
-                    ? "Signature Area"
-                    : isPhoto
-                      ? "Photo Crop Area"
-                      : "Document Crop Area"}
-                </div>
-                <div className="absolute bottom-1 right-2 flex items-center gap-1 text-[9px] font-semibold text-emerald-400/80">
-                  <Move className="w-2.5 h-2.5" /> Drag to adjust
-                </div>
-              </div>
-              {/* Right mask */}
-              <div className="bg-black/60 flex-1" />
-            </div>
-            {/* Bottom mask */}
-            <div className="flex-1 bg-black/60 w-full" />
-          </div>
-        </div>
-
-        {/* Sliders and Controls */}
-        <div className="space-y-4">
-          {/* Zoom Slider */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700 ">
-              <span className="flex items-center gap-1.5">
-                <ZoomIn className="w-3.5 h-3.5 text-slate-400" /> Zoom
-              </span>
-              <span className="text-sm font-bold text-slate-700  bg-slate-100  px-2 py-0.5 rounded-md">
-                {zoom.toFixed(1)}x
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setZoom((prev) =>
-                    Math.max(0.5, parseFloat((prev - 0.2).toFixed(2))),
-                  )
-                }
-                className="p-1.5 rounded-lg hover:bg-slate-100 :bg-slate-800 text-slate-500 hover:text-slate-800 :text-slate-100 transition-colors cursor-pointer shrink-0"
-                title="Zoom Out"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-              <input
-                type="range"
-                min="0.5"
-                max="4"
-                step="0.05"
-                value={zoom}
-                onChange={(e) => setZoom(parseFloat(e.target.value))}
-                className="w-full h-1.5 bg-slate-200  rounded-lg appearance-none cursor-pointer accent-emerald-500"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setZoom((prev) =>
-                    Math.min(4, parseFloat((prev + 0.2).toFixed(2))),
-                  )
-                }
-                className="p-1.5 rounded-lg hover:bg-slate-100 :bg-slate-800 text-slate-500 hover:text-slate-800 :text-slate-100 transition-colors cursor-pointer shrink-0"
-                title="Zoom In"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Rotation Slider */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700 ">
-              <span className="flex items-center gap-1.5">
-                <RotateCw className="w-3.5 h-3.5 text-slate-400" /> Rotation
-              </span>
-              <span className="text-sm font-bold text-slate-700  bg-slate-100  px-2 py-0.5 rounded-md">
-                {rotation}°
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setRotation((prev) => Math.max(-180, prev - 15))}
-                className="p-1.5 rounded-lg hover:bg-slate-100 :bg-slate-800 text-slate-500 hover:text-slate-800 :text-slate-100 transition-colors cursor-pointer shrink-0"
-                title="Rotate Counter-Clockwise"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <input
-                type="range"
-                min="-180"
-                max="180"
-                step="1"
-                value={rotation}
-                onChange={(e) => setRotation(parseInt(e.target.value))}
-                className="w-full h-1.5 bg-slate-200  rounded-lg appearance-none cursor-pointer accent-emerald-500"
-              />
-              <button
-                type="button"
-                onClick={() => setRotation((prev) => Math.min(180, prev + 15))}
-                className="p-1.5 rounded-lg hover:bg-slate-100 :bg-slate-800 text-slate-500 hover:text-slate-800 :text-slate-100 transition-colors cursor-pointer shrink-0"
-                title="Rotate Clockwise"
-              >
-                <RotateCw className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Aspect Ratio Selector (Only shown for documents/photos) */}
-          {!isSignature && (
-            <div className="space-y-1.5 animate-in fade-in-50 duration-200">
-              <label className="text-xs font-semibold text-slate-700 ">
-                Aspect Ratio
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {(["4:3", "3:2", "1:1", "16:9"] as const).map((ratio) => (
-                  <button
-                    key={ratio}
-                    type="button"
-                    onClick={() => setSelectedRatio(ratio)}
-                    className={`py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                      selectedRatio === ratio
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-slate-50  text-slate-600  border-slate-200  hover:bg-slate-100 :bg-slate-700"
-                    }`}
-                  >
-                    {ratio}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Remove Background Toggle (Only shown for Signature) */}
-          {isSignature && (
-            <>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50  border border-slate-100  animate-in fade-in-50 duration-200">
-                <div className="space-y-0.5">
-                  <label
-                    className="text-xs font-semibold text-slate-700  cursor-pointer"
-                    htmlFor="remove-bg"
-                  >
-                    Clean Background (Solid White)
-                  </label>
-                  <p className="text-[10px] text-slate-400">
-                    Isolates signature ink and removes paper background
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  id="remove-bg"
-                  checked={removeBackground}
-                  onChange={(e) => setRemoveBackground(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 accent-emerald-500 cursor-pointer"
+                <img
+                  ref={imgRef}
+                  src={imageSrc}
+                  alt={
+                    isSignature
+                      ? "Signature preview"
+                      : isPhoto
+                        ? "Photo preview"
+                        : "Document preview"
+                  }
+                  onLoad={handleImageLoad}
+                  style={{
+                    width: `${renderedWidth}px`,
+                    height: `${renderedHeight}px`,
+                    transform: `translate(-50%, -50%) translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${rotation}deg) scale(${zoom})`,
+                    transformOrigin: "center center",
+                    maxWidth: "none",
+                    maxHeight: "none",
+                    mixBlendMode: removeBackground ? "multiply" : "normal",
+                    filter: previewFilter,
+                  }}
+                  className="absolute left-1/2 top-1/2 select-none pointer-events-none"
                 />
               </div>
+            ) : (
+              <div className="text-[#9ab5ba] text-xs animate-pulse">
+                Loading preview…
+              </div>
+            )}
 
-              {/* Ink Sensitivity (Threshold) Slider */}
-              {removeBackground && (
-                <div className="space-y-1.5 animate-in fade-in-50 duration-200">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 ">
-                    <span className="flex items-center gap-1.5">
-                      <Sliders className="w-3.5 h-3.5 text-slate-400" />{" "}
-                      Background Cleaning Sensitivity
-                    </span>
-                    <span className="text-[10px] text-slate-400 bg-slate-100  px-1.5 py-0.5 rounded">
-                      {((240 - contrastThreshold) / 1.4).toFixed(0)}%
+            {/* Clean Dark Mask & Corner-Bracket Cutout */}
+            <div className="absolute inset-0 pointer-events-none flex flex-col">
+              <div className="flex-1 bg-[#0b171b]/65 w-full" />
+              <div className="flex w-full" style={{ height: `${cropBoxHeight}px` }}>
+                <div className="bg-[#0b171b]/65 flex-1" />
+                <div
+                  style={{
+                    width: `${cropBoxWidth}px`,
+                    height: `${cropBoxHeight}px`,
+                  }}
+                  className="border border-white/80 rounded-sm relative shadow-[0_0_0_9999px_rgba(11,23,27,0.65)]"
+                >
+                  <span className="absolute -top-[2px] -left-[2px] w-3.5 h-3.5 border-t-[3px] border-l-[3px] border-[#e3c582] rounded-tl-xs" />
+                  <span className="absolute -top-[2px] -right-[2px] w-3.5 h-3.5 border-t-[3px] border-r-[3px] border-[#e3c582] rounded-tr-xs" />
+                  <span className="absolute -bottom-[2px] -left-[2px] w-3.5 h-3.5 border-b-[3px] border-l-[3px] border-[#e3c582] rounded-bl-xs" />
+                  <span className="absolute -bottom-[2px] -right-[2px] w-3.5 h-3.5 border-b-[3px] border-r-[3px] border-[#e3c582] rounded-br-xs" />
+                </div>
+                <div className="bg-[#0b171b]/65 flex-1" />
+              </div>
+              <div className="flex-1 bg-[#0b171b]/65 w-full" />
+            </div>
+          </div>
+
+          {/* Right Side: Sliders, Controls & Action Buttons */}
+          <div className="flex flex-col justify-between gap-5 md:border-l md:border-[#1d3840]/10 md:pl-6">
+            <div className="space-y-4">
+              {/* Zoom Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#162d34]">
+                  <span className="flex items-center gap-1.5">
+                    <ZoomIn className="w-3.5 h-3.5 text-[#285b63]" aria-hidden="true" />
+                    Zoom
+                  </span>
+                  <span className="text-xs font-mono font-semibold tabular-nums text-[#1d3840] bg-[#edf5f2] px-2 py-0.5 rounded-md">
+                    {zoom.toFixed(1)}x
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    onClick={() =>
+                      setZoom((prev) =>
+                        Math.max(0.5, parseFloat((prev - 0.2).toFixed(2))),
+                      )
+                    }
+                    className="p-1.5 rounded-lg text-[#536c72] hover:bg-[#edf5f2] hover:text-[#162d34] transition-colors cursor-pointer shrink-0"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label="Zoom level"
+                    min="0.5"
+                    max="4"
+                    step="0.05"
+                    value={zoom}
+                    onChange={(e) => setZoom(parseFloat(e.target.value))}
+                    className="w-full h-1.5 bg-[#1d3840]/15 rounded-lg appearance-none cursor-pointer accent-[#285b63]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    onClick={() =>
+                      setZoom((prev) =>
+                        Math.min(4, parseFloat((prev + 0.2).toFixed(2))),
+                      )
+                    }
+                    className="p-1.5 rounded-lg text-[#536c72] hover:bg-[#edf5f2] hover:text-[#162d34] transition-colors cursor-pointer shrink-0"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Rotation Slider + Quick 90° Turn Buttons */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#162d34]">
+                  <span className="flex items-center gap-1.5">
+                    <RotateCw className="w-3.5 h-3.5 text-[#285b63]" aria-hidden="true" />
+                    Rotation
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => rotateBy(-90)}
+                      className="text-[11px] font-medium text-[#41595f] hover:text-[#162d34] bg-[#faf7f0] hover:bg-[#edf5f2] border border-[#1d3840]/15 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                      title="Rotate 90° left"
+                    >
+                      −90°
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rotateBy(90)}
+                      className="text-[11px] font-medium text-[#41595f] hover:text-[#162d34] bg-[#faf7f0] hover:bg-[#edf5f2] border border-[#1d3840]/15 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                      title="Rotate 90° right"
+                    >
+                      +90°
+                    </button>
+                    <span className="text-xs font-mono font-semibold tabular-nums text-[#1d3840] bg-[#edf5f2] px-2 py-0.5 rounded-md min-w-[44px] text-center">
+                      {rotation}°
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold text-slate-400 shrink-0 select-none">
-                      Less Clean
-                    </span>
-                    <input
-                      type="range"
-                      min="100"
-                      max="240"
-                      step="2"
-                      value={contrastThreshold}
-                      onChange={(e) =>
-                        setContrastThreshold(parseInt(e.target.value))
-                      }
-                      className="w-full h-1.5 bg-slate-200  rounded-lg appearance-none cursor-pointer accent-emerald-500"
-                    />
-                    <span className="text-xs font-bold text-slate-400 shrink-0 select-none">
-                      More Clean
-                    </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-label="Rotate counter-clockwise 15 degrees"
+                    onClick={() => setRotation((prev) => Math.max(-180, prev - 15))}
+                    className="p-1.5 rounded-lg text-[#536c72] hover:bg-[#edf5f2] hover:text-[#162d34] transition-colors cursor-pointer shrink-0"
+                    title="Rotate Counter-Clockwise"
+                  >
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label="Rotation angle"
+                    min="-180"
+                    max="180"
+                    step="1"
+                    value={rotation}
+                    onChange={(e) => setRotation(parseInt(e.target.value, 10))}
+                    className="w-full h-1.5 bg-[#1d3840]/15 rounded-lg appearance-none cursor-pointer accent-[#285b63]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Rotate clockwise 15 degrees"
+                    onClick={() => setRotation((prev) => Math.min(180, prev + 15))}
+                    className="p-1.5 rounded-lg text-[#536c72] hover:bg-[#edf5f2] hover:text-[#162d34] transition-colors cursor-pointer shrink-0"
+                    title="Rotate Clockwise"
+                  >
+                    <RotateCw className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Aspect Ratio Selector */}
+              {!isSignature && (
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-[#162d34]">
+                    Aspect Ratio
+                  </span>
+                  <div className="grid grid-cols-4 md:grid-cols-2 gap-2">
+                    {(["4:3", "3:2", "1:1", "16:9"] as const).map((ratio) => (
+                      <button
+                        key={ratio}
+                        type="button"
+                        onClick={() => setSelectedRatio(ratio)}
+                        className={`py-2 text-xs font-semibold tabular-nums rounded-xl border transition-colors cursor-pointer ${
+                          selectedRatio === ratio
+                            ? "bg-[#1d3840] text-white border-[#1d3840]"
+                            : "bg-[#faf7f0]/70 text-[#41595f] border-[#1d3840]/15 hover:bg-[#edf5f2] hover:text-[#162d34]"
+                        }`}
+                      >
+                        {ratio}
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
-            </>
-          )}
-        </div>
 
-        <DialogFooter className="flex flex-row items-center justify-between gap-2 mt-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleReset}
-            className="flex items-center gap-1.5 text-slate-500 border-slate-200  hover:text-slate-800 h-9 px-3 rounded-xl"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </Button>
+              {/* Remove Background Toggle (Signature only) */}
+              {isSignature && (
+                <label
+                  htmlFor="remove-bg"
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-[#faf7f0]/80 border border-[#1d3840]/12 hover:border-[#285b63]/35 transition-colors cursor-pointer"
+                >
+                  <div className="space-y-0.5 pr-3">
+                    <span className="text-xs font-semibold text-[#162d34] block">
+                      Remove Background
+                    </span>
+                    <p className="text-[11px] text-[#536c72] leading-snug">
+                      {removeBackground
+                        ? "Auto-removes paper, shadows & colored backgrounds"
+                        : "Original image with background preserved"}
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="remove-bg"
+                    checked={removeBackground}
+                    onChange={(e) => setRemoveBackground(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#1d3840]/30 accent-[#285b63] cursor-pointer shrink-0"
+                  />
+                </label>
+              )}
+            </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-              className="text-slate-500 hover:text-slate-800 h-9 px-3 rounded-xl"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleCrop}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-4 rounded-xl shadow-md shadow-emerald-500/10"
-            >
-              Crop & Upload
-            </Button>
+            {/* Action Buttons: Bottom of Right Column on Tablet/Desktop, Full Row on Mobile */}
+            <DialogFooter className="flex flex-col-reverse sm:flex-row md:flex-col gap-2.5 pt-3 border-t border-[#1d3840]/10">
+              <div className="flex items-center justify-between gap-2 w-full">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleReset}
+                  className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 text-[#41595f] border-[#1d3840]/18 hover:bg-[#edf5f2] hover:text-[#162d34] h-9 px-3 rounded-xl cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Reset</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onOpenChange(false)}
+                  className="flex-1 md:flex-initial text-[#536c72] hover:text-[#162d34] hover:bg-[#edf5f2] h-9 px-3.5 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleCrop}
+                className="w-full bg-[#1d3840] hover:bg-[#162d34] text-white h-10 px-4 rounded-xl font-semibold cursor-pointer"
+              >
+                Crop &amp; Upload
+              </Button>
+            </DialogFooter>
           </div>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

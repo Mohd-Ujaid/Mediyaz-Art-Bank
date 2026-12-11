@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Check, Plus, GraduationCap, MapPin, ArrowRight } from "lucide-react";
 import type { DonorProfile } from "@/lib/donor-catalog";
 
 interface DonorGridProps {
@@ -19,120 +20,147 @@ export function DonorGrid({
   onSelectProfile,
 }: DonorGridProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
       {donors.map((donor) => {
         const isCompared = comparedDonorIds.includes(donor.id);
+        const isEgg = donor.gameteType === "egg";
         return (
-          <div
+          <article
             key={donor.id}
-            className="bg-white rounded-2xl border border-gray-200 shadow-xs hover:shadow-md transition duration-200 overflow-hidden flex flex-col justify-between"
+            className="group bg-white rounded-2xl border border-[#1d3840]/12 hover:border-[#285b63]/40 transition-colors duration-200 overflow-hidden flex flex-col justify-between"
           >
             <div>
-              <div className="p-5 pb-4 border-b border-gray-100 flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
+              {/* Header: Avatar, Code, Type & Compare */}
+              <div className="p-4 sm:p-5 pb-3.5 sm:pb-4 flex items-start justify-between gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => onSelectProfile(donor)}
+                  className="focus-ring flex items-center gap-3 sm:gap-3.5 min-w-0 text-left rounded-xl cursor-pointer group/head"
+                >
                   <div
-                    className="w-20 h-20 rounded-2xl flex items-center justify-center text-white font-serif font-bold text-lg shadow-inner shrink-0 overflow-hidden"
-                    style={{
-                      background:
-                        donor.gameteType === "egg"
-                          ? "linear-gradient(135deg, #ff7468 0%, #e05b50 100%)"
-                          : "linear-gradient(135deg, #285b63 0%, #173037 100%)",
-                    }}
+                    className={`w-14 h-14 sm:w-[72px] sm:h-[72px] rounded-xl shrink-0 overflow-hidden ${
+                      isEgg ? "bg-[#faf7f0]" : "bg-[#edf5f2]"
+                    }`}
                   >
                     <Image
-                      src={donor.gameteType === "egg" ? "/img/woman.png" : "/img/man.png"}
-                      alt={donor.gameteType === "egg" ? "Oocyte Donor Profile" : "Semen Donor Profile"}
-                      width={160}
-                      height={160}
-                      className="object-cover w-full h-full"
+                      src={isEgg ? "/img/woman.png" : "/img/man.png"}
+                      alt={isEgg ? "Oocyte Donor Profile" : "Semen Donor Profile"}
+                      width={144}
+                      height={144}
+                      className="object-cover w-full h-full transition-transform duration-300 group-hover/head:scale-105"
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-[#1d3840] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-[#162d34] group-hover/head:text-[#c53b2c] bg-[#edf5f2] px-2.5 py-0.5 rounded-md tabular-nums whitespace-nowrap transition-colors">
                         {donor.donorCode}
                       </span>
                       <span
-                        className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap ${
-                          donor.gameteType === "egg"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200"
-                            : "bg-teal-50 text-[#285b63] border border-teal-200"
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                          isEgg
+                            ? "bg-[#fdf1ef] text-[#a82f22]"
+                            : "bg-[#edf5f2] text-[#1d3840]"
                         }`}
                       >
-                        {donor.gameteType === "egg" ? "Oocyte Donor" : "Semen Donor"}
+                        {isEgg ? "Oocyte Donor" : "Semen Donor"}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-gray-500">
+
+                    <div className="flex items-center gap-1.5 mt-1.5 sm:mt-2 text-xs text-[#41595f]">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          donor.availability === "available" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                          donor.availability === "available" ? "bg-emerald-600" : "bg-amber-600"
                         }`}
+                        aria-hidden="true"
                       />
-                      <span className="whitespace-nowrap">
-                        {donor.availability === "available" ? "Fresh Cycle Allocation" : "Cryo-Quarantined"}
+                      <span className="truncate">
+                        {donor.availability === "available"
+                          ? "Fresh Cycle Allocation"
+                          : "Cryo-Quarantined"}
                       </span>
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <button
                   type="button"
                   onClick={() => onToggleCompare(donor.id)}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition shrink-0 ${
+                  aria-pressed={isCompared}
+                  className={`focus-ring min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
                     isCompared
-                      ? "bg-[#ff7468] text-white border-[#ff7468]"
-                      : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
+                      ? "bg-[#1d3840] text-white border-[#1d3840]"
+                      : "bg-white text-[#41595f] border-[#1d3840]/18 hover:bg-[#edf5f2] hover:text-[#162d34]"
                   }`}
                   title="Compare side-by-side"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d={isCompared ? "M5 13l4 4L19 7" : "M12 4v16m8-8H4"}
-                    />
-                  </svg>
-                  <span>{isCompared ? "Compared" : "Compare"}</span>
+                  {isCompared ? (
+                    <Check className="w-3.5 h-3.5 text-[#e3c582]" aria-hidden="true" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span className="hidden xs:inline sm:inline">{isCompared ? "Added" : "Compare"}</span>
                 </button>
               </div>
 
-              <div className="p-4 py-3 bg-[#fbfdfc] border-b border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                <div className="bg-white p-2 rounded-xl border border-gray-100">
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">Height</div>
-                  <div className="text-xs font-bold text-[#285b63] mt-0.5 whitespace-nowrap">{donor.heightFormatted}</div>
+              {/* Quick Phenotypic Spec Strip */}
+              <dl className="mx-5 py-3 px-3.5 rounded-xl bg-[#faf7f0] grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+                <div>
+                  <dt className="text-[11px] text-[#536c72] font-medium">Height</dt>
+                  <dd className="text-xs sm:text-[13px] font-semibold text-[#162d34] mt-0.5 tabular-nums whitespace-nowrap">
+                    {donor.heightFormatted}
+                  </dd>
                 </div>
-                <div className="bg-white p-2 rounded-xl border border-gray-100">
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">Blood</div>
-                  <div className="text-xs font-bold text-[#ff7468] mt-0.5">{donor.bloodType}</div>
+                <div>
+                  <dt className="text-[11px] text-[#536c72] font-medium">Blood</dt>
+                  <dd className="text-xs sm:text-[13px] font-semibold text-[#c53b2c] mt-0.5">
+                    {donor.bloodType}
+                  </dd>
                 </div>
-                <div className="bg-white p-2 rounded-xl border border-gray-100">
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">Eyes</div>
-                  <div className="text-xs font-bold text-gray-700 mt-0.5">{donor.eyeColor}</div>
+                <div>
+                  <dt className="text-[11px] text-[#536c72] font-medium">Eyes</dt>
+                  <dd className="text-xs sm:text-[13px] font-semibold text-[#162d34] mt-0.5 truncate">
+                    {donor.eyeColor}
+                  </dd>
                 </div>
-                <div className="bg-white p-2 rounded-xl border border-gray-100">
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">Skin</div>
-                  <div className="text-xs font-bold text-gray-700 mt-0.5">{donor.skinTone}</div>
+                <div>
+                  <dt className="text-[11px] text-[#536c72] font-medium">Complexion</dt>
+                  <dd className="text-xs sm:text-[13px] font-semibold text-[#162d34] mt-0.5 truncate">
+                    {donor.skinTone}
+                  </dd>
                 </div>
+              </dl>
+
+              {/* Background Summary */}
+              <div className="px-5 pt-3.5 pb-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#41595f]">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <GraduationCap className="w-3.5 h-3.5 text-[#285b63] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{donor.degree}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <MapPin className="w-3.5 h-3.5 text-[#285b63] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{donor.ethnicity}</span>
+                </span>
               </div>
             </div>
 
-            <div className="p-4 pt-3 flex items-center gap-2">
+            {/* Card Footer Actions */}
+            <div className="p-5 pt-4 mt-2 flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onSelectProfile(donor)}
-                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-[#285b63] text-[#285b63] text-xs font-bold hover:bg-[#edf3f1] transition inline-flex items-center justify-center text-center"
+                className="focus-ring flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-[#1d3840]/22 bg-white hover:bg-[#edf5f2] text-[#162d34] text-xs sm:text-[13px] font-semibold transition-colors inline-flex items-center justify-center text-center cursor-pointer"
               >
                 View Full Profile
               </button>
               <Link
                 href={`/donor-request?donor=${donor.donorCode}&type=${donor.gameteType}`}
-                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[#ff7468] text-white text-xs font-bold hover:bg-[#ff5d50] transition inline-flex items-center justify-center text-center shadow-xs"
+                className="focus-ring min-h-[44px] py-2.5 px-4 rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] text-white text-xs sm:text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 text-center whitespace-nowrap"
               >
-                Requisition
+                <span>Request</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </Link>
             </div>
-          </div>
+          </article>
         );
       })}
     </div>

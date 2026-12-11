@@ -2,12 +2,10 @@
 
 import React, { useState } from "react";
 import {
-  ShieldCheck,
   Edit3,
   UserCheck,
   Phone,
   HeartPulse,
-  Activity,
   Eye,
   Users,
   CheckCircle2,
@@ -15,6 +13,7 @@ import {
   ExternalLink,
   X,
   AlertCircle,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type {
@@ -41,11 +40,87 @@ interface EggRegistrationDetailsReviewProps {
 
 const formatAddress = (addr = "", city = "", state = "", country = "India", pin = "") => {
   const parts = [addr, city, state, country, pin].filter((p) => Boolean(p?.trim()));
-  return parts.length > 0 ? parts.join(", ") : "—";
+  return parts.length > 0 ? parts.join(", ") : "";
 };
 
+function ReviewField({
+  label,
+  value,
+  mono = false,
+  accent = false,
+  spanClass = "",
+}: {
+  label: string;
+  value?: string | number | null;
+  mono?: boolean;
+  accent?: boolean;
+  spanClass?: string;
+}) {
+  const displayValue =
+    value !== undefined && value !== null && String(value).trim() !== ""
+      ? String(value).trim()
+      : null;
+
+  return (
+    <div className={spanClass}>
+      <dt className="text-[11px] font-medium text-[#536c72] leading-tight mb-1">{label}</dt>
+      <dd
+        className={`text-[13px] leading-snug break-words ${
+          !displayValue
+            ? "text-[#536c72]/60 font-normal"
+            : accent
+            ? "text-[#285b63] font-bold"
+            : "text-[#162d34] font-semibold"
+        } ${mono ? "font-mono tabular-nums" : "tabular-nums"}`}
+      >
+        {displayValue ?? "Not provided"}
+      </dd>
+    </div>
+  );
+}
+
+function ReviewSection({
+  icon: Icon,
+  title,
+  editLabel = "Edit",
+  onEdit,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  title: string;
+  editLabel?: string;
+  onEdit: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-[#1d3840]/12 bg-white overflow-hidden">
+      <div className="bg-[#faf7f0]/80 border-b border-[#1d3840]/10 px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#edf5f2] text-[#285b63] flex items-center justify-center shrink-0">
+            <Icon className="w-3.5 h-3.5" aria-hidden={true} />
+          </div>
+          <h3 className="font-editorial text-base font-semibold text-[#162d34] truncate">
+            {title}
+          </h3>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onEdit}
+          className="h-8 px-3 rounded-lg text-xs font-semibold text-[#1d3840] border-[#1d3840]/18 bg-white hover:bg-[#edf5f2] hover:border-[#285b63]/40 gap-1.5 shrink-0 cursor-pointer"
+        >
+          <Edit3 className="w-3 h-3 text-[#285b63]" aria-hidden="true" />
+          <span>{editLabel}</span>
+        </Button>
+      </div>
+      <div className="p-4 sm:p-5">{children}</div>
+    </section>
+  );
+}
+
 export function EggRegistrationDetailsReview({
-  registrationId,
   personalInfo,
   contactInfo,
   donorInfo,
@@ -77,471 +152,394 @@ export function EggRegistrationDetailsReview({
     { label: "Donor Photograph", doc: documents.passportPhoto, required: true },
     { label: "Aadhaar Card (Front)", doc: documents.aadhaarFront, required: true },
     { label: "Aadhaar Card (Back)", doc: documents.aadhaarBack, required: true },
-    { label: "Donor Digital Signature", doc: documents.signature, required: true },
-    { label: "Husband's Aadhaar Card", doc: documents.husbandAadhaar, required: false },
+    { label: "Digital Signature", doc: documents.signature, required: true },
+    { label: "Husband's Aadhaar (Front)", doc: documents.husbandAadhaar, required: false },
+    { label: "Husband's Aadhaar (Back)", doc: documents.husbandAadhaarBack, required: false },
     { label: "Husband's PAN Card", doc: documents.husbandPan, required: false },
   ];
 
+  const requiredDocs = docList.filter((d) => d.required);
+  const uploadedRequiredCount = requiredDocs.filter((d) => Boolean(d.doc?.url)).length;
+  const allRequiredDocsReady = uploadedRequiredCount === requiredDocs.length;
+
+  const referralSummary = referral?.sourceReferralType
+    ? [
+        referral.sourceReferralType,
+        referral.sourceReferralType === "Our Staff" && (referral.referrerName || referral.patientOrDonorId)
+          ? `Staff: ${referral.referrerName || referral.patientOrDonorId}`
+          : null,
+        referral.sourceReferralType === "Refer" && (referral.referrerName || referral.patientOrDonorId)
+          ? `Refer: ${referral.referrerName || referral.patientOrDonorId}`
+          : null,
+        referral.sourceReferralType === "Refer" && referral.mobileNumber
+          ? `Phone: ${referral.mobileNumber}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+
   return (
-    <div className="space-y-8 animate-in fade-in pb-10">
-      {/* ──────────────── STEP HEADING & SUBTITLE ──────────────── */}
-      <div className="border-b border-slate-200/90 pb-4 mb-2">
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#285b63]/10 text-[#285b63] border border-[#285b63]/20">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#285b63]" />
-            Step 4 of 5
-          </span>
-          <span className="text-xs text-slate-400 font-medium">• Review & Verification</span>
-        </div>
-        <h2 className="text-xl sm:text-2xl font-bold font-serif text-[#1d3840] tracking-tight">
-          Review Your Registration Details
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-600 mt-1.5 max-w-3xl leading-relaxed">
-          Please carefully review all the information and uploaded documents you provided across previous steps. You can click <span className="inline-flex items-center gap-1 font-semibold text-[#285b63] bg-[#edf3f1] px-1.5 py-0.5 rounded text-xs border border-[#285b63]/20"><Edit3 className="w-3 h-3 inline" /> Edit</span> on any section below to make changes before proceeding to legal declarations and consent.
-        </p>
-      </div>
-
-      {/* ──────────────── SECTION 1: PERSONAL & DEMOGRAPHIC DETAILS ──────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-          <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#285b63]" />
-            <h4 className="text-sm font-bold text-gray-800 uppercase tracking-wide">
-              1. Personal Details & Physical Traits
-            </h4>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onEditStep(1)}
-            className="h-7 px-3 text-xs font-semibold text-[#285b63] border-[#285b63]/40 hover:bg-[#edf3f1] gap-1"
-          >
-            <Edit3 className="w-3 h-3" /> Edit Section
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-3.5 gap-x-6 py-2 text-xs">
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Full Legal Name</span>
-            <span className="text-gray-900 font-semibold text-sm">{personalInfo.fullName || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Gender</span>
-            <span className="text-gray-900 font-semibold">Female</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Date of Birth / Age</span>
-            <span className="text-gray-900 font-semibold">
-              {personalInfo.dateOfBirth || "—"} {personalInfo.age ? `(${personalInfo.age} yrs)` : ""}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Blood Group</span>
-            <span className="text-[#285b63] font-bold text-sm">{personalInfo.bloodGroup || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Marital Status</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.maritalStatus || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Education</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.education || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Occupation</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.occupation || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Monthly Income</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.monthlyIncome || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Religion</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.religion || "—"}</span>
-          </div>
-
-          {personalInfo.hobby ? (
-            <div>
-              <span className="text-gray-400 text-[11px] block font-medium">Hobby / Interests</span>
-              <span className="text-gray-900 font-semibold">{personalInfo.hobby}</span>
-            </div>
-          ) : null}
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Aadhaar Number</span>
-            <span className="font-mono text-gray-900 font-semibold">
-              {personalInfo.aadhaarNumber ? `XXXX-XXXX-${personalInfo.aadhaarNumber.slice(-4)}` : "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">PAN Number</span>
-            <span className="font-mono text-gray-900 font-semibold">{personalInfo.panNumber || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Height</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.height || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Weight</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.weight || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Skin Complexion</span>
-            <span className="text-gray-900 font-semibold">{personalInfo.complexion || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Hair Color / Eye Color</span>
-            <span className="text-gray-900 font-semibold">
-              {personalInfo.hairColor || "—"} / {personalInfo.eyeColor || "—"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ──────────────── SECTION 2: HUSBAND & FAMILY DETAILS ──────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#285b63]" />
-            <h4 className="text-sm font-bold text-gray-800 uppercase tracking-wide">
-              2. Husband & Family Details (ART Act 2021)
-            </h4>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onEditStep(1)}
-            className="h-7 px-3 text-xs font-semibold text-[#285b63] border-[#285b63]/40 hover:bg-[#edf3f1] gap-1"
-          >
-            <Edit3 className="w-3 h-3" /> Edit Section
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-3.5 gap-x-6 py-2 text-xs">
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Husband / Spouse Legal Name</span>
-            <span className="text-gray-900 font-semibold text-sm">
-              {personalInfo.husbandName || personalInfo.spouseName || "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Husband Education</span>
-            <span className="text-gray-900 font-semibold">
-              {personalInfo.husbandEducation || personalInfo.spouseEducation || "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Husband Occupation</span>
-            <span className="text-gray-900 font-semibold">
-              {personalInfo.husbandOccupation || personalInfo.spouseOccupation || "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Total Deliveries</span>
-            <span className="text-gray-900 font-semibold">
-              {donorInfo.numberOfDeliveries ? `${donorInfo.numberOfDeliveries} child(ren)` : "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Age of Youngest Living Child</span>
-            <span className="text-gray-900 font-semibold">
-              {donorInfo.pregnancyHistory ? `${donorInfo.pregnancyHistory} years (min. 3 yrs required)` : "—"}
-            </span>
-          </div>
-
-          {personalInfo.fatherName && (
-            <div>
-              <span className="text-gray-400 text-[11px] block font-medium">Father's Name</span>
-              <span className="text-gray-900 font-semibold">{personalInfo.fatherName}</span>
-            </div>
+    <div className="space-y-5 animate-in fade-in">
+      {/* ──────────────── DOSSIER READINESS SUMMARY STRIP ──────────────── */}
+      <div
+        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          allRequiredDocsReady
+            ? "border-[#285b63]/20 bg-[#edf5f2] text-[#162d34]"
+            : "border-[#c53b2c]/25 bg-[#fdf1ef] text-[#162d34]"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          {allRequiredDocsReady ? (
+            <CheckCircle2 className="w-4 h-4 text-[#285b63] shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-[#c53b2c] shrink-0" aria-hidden="true" />
           )}
-
-          {personalInfo.motherName && (
-            <div>
-              <span className="text-gray-400 text-[11px] block font-medium">Mother's Name</span>
-              <span className="text-gray-900 font-semibold">{personalInfo.motherName}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ──────────────── SECTION 3: CONTACT & RESIDENTIAL ADDRESSES ──────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-          <div className="flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[#285b63]" />
-            <h4 className="text-sm font-bold text-gray-800 uppercase tracking-wide">
-              3. Contact & Residential Details
-            </h4>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onEditStep(1)}
-            className="h-7 px-3 text-xs font-semibold text-[#285b63] border-[#285b63]/40 hover:bg-[#edf3f1] gap-1"
-          >
-            <Edit3 className="w-3 h-3" /> Edit Section
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-3.5 gap-x-6 py-2 text-xs">
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Verified Mobile Number</span>
-            <span className="font-mono text-gray-900 font-semibold">{contactInfo.mobileNumber || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Alternate Mobile Number</span>
-            <span className="font-mono text-gray-900 font-semibold">{contactInfo.alternateMobile || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Email Address</span>
-            <span className="text-gray-900 font-semibold">{contactInfo.emailAddress || "—"}</span>
-          </div>
-
-          <div className="sm:col-span-2">
-            <span className="text-gray-400 text-[11px] block font-medium">Current Residential Address</span>
-            <span className="text-gray-900 font-semibold leading-relaxed">{fullAddress}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">City, State & Pincode</span>
-            <span className="text-gray-900 font-semibold">
-              {[contactInfo.city, contactInfo.state, contactInfo.pincode].filter(Boolean).join(", ") || "—"}
+          <div className="text-xs leading-snug">
+            <span className="font-semibold text-[#162d34]">
+              {personalInfo.fullName || "Applicant Dossier"}
+            </span>
+            <span className="text-[#41595f]">
+              {personalInfo.age ? ` · ${personalInfo.age} yrs` : ""}
+              {personalInfo.bloodGroup ? ` · Blood Group ${personalInfo.bloodGroup}` : ""}
+              {" · "}
+              {allRequiredDocsReady
+                ? `${uploadedRequiredCount}/${requiredDocs.length} required documents verified`
+                : `${requiredDocs.length - uploadedRequiredCount} required document(s) still missing`}
             </span>
           </div>
-
-          <div className="sm:col-span-2">
-            <span className="text-gray-400 text-[11px] block font-medium">Permanent Address (as per Aadhaar Card)</span>
-            <span className="text-gray-800 leading-relaxed">{permAddress}</span>
-          </div>
-
-          {emergencyContact?.contactPersonName && (
-            <div>
-              <span className="text-gray-400 text-[11px] block font-medium">Emergency Contact</span>
-              <span className="text-gray-900 font-semibold">
-                {emergencyContact.contactPersonName} ({emergencyContact.relationship || "Contact"}) • {emergencyContact.phoneNumber || ""}
-              </span>
-            </div>
-          )}
-
-          {referral?.sourceReferralType && (
-            <div>
-              <span className="text-gray-400 text-[11px] block font-medium">Referral / Channel Source</span>
-              <span className="text-gray-900 font-semibold">
-                {referral.sourceReferralType}
-                {referral.sourceReferralType === "Our Staff" && (referral.referrerName || referral.patientOrDonorId) && (
-                  <> • Staff: {referral.referrerName || referral.patientOrDonorId}</>
-                )}
-                {referral.sourceReferralType === "Refer" && (
-                  <>
-                    {(referral.referrerName || referral.patientOrDonorId) && <> • Refer: {referral.referrerName || referral.patientOrDonorId}</>}
-                    {referral.mobileNumber && <> • Phone: {referral.mobileNumber}</>}
-                  </>
-                )}
-              </span>
-            </div>
-          )}
         </div>
-      </div>
 
-      {/* ──────────────── SECTION 4: OBSTETRIC & CLINICAL PROFILE ──────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-          <div className="flex items-center gap-2">
-            <HeartPulse className="w-4 h-4 text-[#285b63]" />
-            <h4 className="text-sm font-bold text-gray-800 uppercase tracking-wide">
-              4. Obstetric History & Clinical Profile
-            </h4>
-          </div>
+        {!allRequiredDocsReady && (
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            onClick={() => onEditStep(2)}
-            className="h-7 px-3 text-xs font-semibold text-[#285b63] border-[#285b63]/40 hover:bg-[#edf3f1] gap-1"
-          >
-            <Edit3 className="w-3 h-3" /> Edit Section
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-3.5 gap-x-6 py-2 text-xs">
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Total Deliveries</span>
-            <span className="text-gray-900 font-semibold">{donorInfo.numberOfDeliveries || "—"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Age of Youngest Living Child</span>
-            <span className="text-gray-900 font-semibold">
-              {donorInfo.pregnancyHistory ? `${donorInfo.pregnancyHistory} yrs` : "—"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Previous Egg Donation</span>
-            <span className="text-[#285b63] font-bold">
-              {donorInfo.previousEggDonation === "Yes" ? "Yes (Ineligible)" : "No (Lifetime first donation)"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Blood Transfusion History</span>
-            <span className="text-gray-900 font-semibold">{donorInfo.bloodTransfusionHistory || "No"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Substance Abuse History</span>
-            <span className="text-gray-900 font-semibold">{donorInfo.substanceAbuseHistory || "No"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Diabetes Condition</span>
-            <span className="text-gray-900 font-semibold">{medicalInfo.diabetes || "No"}</span>
-          </div>
-
-          <div>
-            <span className="text-gray-400 text-[11px] block font-medium">Hypertension Condition</span>
-            <span className="text-gray-900 font-semibold">{medicalInfo.hypertension || "No"}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ──────────────── SECTION 5: UPLOADED IDENTITY DOCUMENTS & SIGNATURE ──────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#285b63]" />
-            <h4 className="text-sm font-bold text-gray-800 uppercase tracking-wide">
-              5. Uploaded Identity Documents & Digital Signature
-            </h4>
-          </div>
-          <Button
-            type="button"
             variant="outline"
-            size="sm"
             onClick={() => onEditStep(3)}
-            className="h-7 px-3 text-xs font-semibold text-[#285b63] border-[#285b63]/40 hover:bg-[#edf3f1] gap-1"
+            className="h-8 px-3 rounded-lg text-xs font-semibold text-[#c53b2c] border-[#c53b2c]/30 bg-white hover:bg-[#fdf1ef] cursor-pointer"
           >
-            <Edit3 className="w-3 h-3" /> Edit / Re-upload
+            Upload Missing Docs
           </Button>
-        </div>
+        )}
+      </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {docList.map((item, idx) => {
+      {/* ──────────────── PERSONAL DETAILS & PHYSICAL TRAITS ──────────────── */}
+      <ReviewSection
+        icon={UserCheck}
+        title="Personal Details & Physical Profile"
+        onEdit={() => onEditStep(1)}
+      >
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+          <ReviewField label="Full Legal Name" value={personalInfo.fullName} />
+          <ReviewField
+            label="Date of Birth & Age"
+            value={
+              personalInfo.dateOfBirth
+                ? `${personalInfo.dateOfBirth}${personalInfo.age ? ` (${personalInfo.age} yrs)` : ""}`
+                : null
+            }
+          />
+          <ReviewField label="Blood Group" value={personalInfo.bloodGroup} accent />
+          <ReviewField label="Gender" value="Female" />
+          <ReviewField label="Marital Status" value={personalInfo.maritalStatus} />
+          <ReviewField label="Religion" value={personalInfo.religion} />
+          <ReviewField label="Education" value={personalInfo.education} />
+          <ReviewField label="Occupation" value={personalInfo.occupation} />
+          <ReviewField label="Monthly Income" value={personalInfo.monthlyIncome} />
+          <ReviewField
+            label="Aadhaar Number"
+            value={
+              personalInfo.aadhaarNumber
+                ? `XXXX-XXXX-${personalInfo.aadhaarNumber.slice(-4)}`
+                : null
+            }
+            mono
+          />
+          <ReviewField label="PAN Number" value={personalInfo.panNumber} mono />
+          <ReviewField
+            label="Height & Weight"
+            value={
+              personalInfo.height || personalInfo.weight
+                ? [personalInfo.height, personalInfo.weight].filter(Boolean).join(" · ")
+                : null
+            }
+          />
+          <ReviewField label="Skin Complexion" value={personalInfo.complexion} />
+          <ReviewField
+            label="Hair & Eye Color"
+            value={
+              personalInfo.hairColor || personalInfo.eyeColor
+                ? [personalInfo.hairColor || "—", personalInfo.eyeColor || "—"].join(" / ")
+                : null
+            }
+          />
+          {personalInfo.hobby && (
+            <ReviewField label="Hobbies & Interests" value={personalInfo.hobby} />
+          )}
+        </dl>
+      </ReviewSection>
+
+      {/* ──────────────── SPOUSE & FAMILY DETAILS ──────────────── */}
+      <ReviewSection
+        icon={Users}
+        title="Husband & Family Details (ART Act 2021)"
+        onEdit={() => onEditStep(1)}
+      >
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+          <ReviewField
+            label="Husband / Spouse Legal Name"
+            value={personalInfo.husbandName || personalInfo.spouseName}
+          />
+          <ReviewField
+            label="Husband Education"
+            value={personalInfo.husbandEducation || personalInfo.spouseEducation}
+          />
+          <ReviewField
+            label="Husband Occupation"
+            value={personalInfo.husbandOccupation || personalInfo.spouseOccupation}
+          />
+          {personalInfo.fatherName && (
+            <ReviewField label="Father's Name" value={personalInfo.fatherName} />
+          )}
+          {personalInfo.motherName && (
+            <ReviewField label="Mother's Name" value={personalInfo.motherName} />
+          )}
+        </dl>
+      </ReviewSection>
+
+      {/* ──────────────── CONTACT & RESIDENTIAL DETAILS ──────────────── */}
+      <ReviewSection
+        icon={Phone}
+        title="Contact & Residential Address"
+        onEdit={() => onEditStep(1)}
+      >
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+          <ReviewField
+            label="Verified Mobile Number"
+            value={contactInfo.mobileNumber ? `+91 ${contactInfo.mobileNumber}` : null}
+            mono
+          />
+          <ReviewField
+            label="Alternate Mobile Number"
+            value={contactInfo.alternateMobile ? `+91 ${contactInfo.alternateMobile}` : null}
+            mono
+          />
+          <ReviewField label="Email Address" value={contactInfo.emailAddress} />
+          <ReviewField
+            label="Current Residential Address"
+            value={fullAddress}
+            spanClass="sm:col-span-2 lg:col-span-2"
+          />
+          <ReviewField
+            label="City, State & Pincode"
+            value={[contactInfo.city, contactInfo.state, contactInfo.pincode]
+              .filter(Boolean)
+              .join(", ")}
+          />
+          <ReviewField
+            label="Permanent Address (as on Aadhaar)"
+            value={permAddress}
+            spanClass="sm:col-span-2 lg:col-span-3"
+          />
+          {emergencyContact?.contactPersonName && (
+            <ReviewField
+              label="Emergency Contact"
+              value={`${emergencyContact.contactPersonName} (${
+                emergencyContact.relationship || "Contact"
+              })${emergencyContact.phoneNumber ? ` · ${emergencyContact.phoneNumber}` : ""}`}
+              spanClass="sm:col-span-2"
+            />
+          )}
+          {referralSummary && (
+            <ReviewField label="Referral / Source" value={referralSummary} />
+          )}
+        </dl>
+      </ReviewSection>
+
+      {/* ──────────────── OBSTETRIC & CLINICAL PROFILE ──────────────── */}
+      <ReviewSection
+        icon={HeartPulse}
+        title="Obstetric History & Clinical Profile"
+        onEdit={() => onEditStep(2)}
+      >
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+          <ReviewField
+            label="Total Deliveries"
+            value={
+              donorInfo.numberOfDeliveries
+                ? `${donorInfo.numberOfDeliveries} child(ren)`
+                : null
+            }
+          />
+          <ReviewField
+            label="Age of Youngest Living Child"
+            value={
+              donorInfo.pregnancyHistory
+                ? `${donorInfo.pregnancyHistory} years`
+                : null
+            }
+          />
+          <ReviewField
+            label="Previous Egg Donation"
+            value={
+              donorInfo.previousEggDonation === "Yes"
+                ? "Yes (Ineligible)"
+                : "No (First lifetime donation)"
+            }
+            accent={donorInfo.previousEggDonation !== "Yes"}
+          />
+          <ReviewField
+            label="Blood Transfusion History"
+            value={donorInfo.bloodTransfusionHistory || "No"}
+          />
+          <ReviewField
+            label="Substance Abuse History"
+            value={donorInfo.substanceAbuseHistory || "No"}
+          />
+          <ReviewField label="Diabetes" value={medicalInfo.diabetes || "No"} />
+          <ReviewField label="Hypertension" value={medicalInfo.hypertension || "No"} />
+        </dl>
+      </ReviewSection>
+
+      {/* ──────────────── UPLOADED IDENTITY DOCUMENTS & SIGNATURE ──────────────── */}
+      <ReviewSection
+        icon={FileText}
+        title="Identity Documents & Digital Signature"
+        editLabel="Manage Docs"
+        onEdit={() => onEditStep(3)}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {docList.map((item) => {
             const isUploaded = Boolean(item.doc?.url);
             return (
               <div
-                key={idx}
-                className={`border rounded-lg p-2.5 flex flex-col items-center text-center text-xs transition-colors ${
-                  isUploaded ? "border-teal-200 bg-teal-50/20" : "border-slate-200 bg-slate-50/50"
+                key={item.label}
+                className={`rounded-xl border p-3 flex items-center gap-3 transition-colors ${
+                  isUploaded
+                    ? "border-[#285b63]/20 bg-[#faf7f0]/50 hover:border-[#285b63]/40"
+                    : item.required
+                    ? "border-[#c53b2c]/25 bg-[#fdf1ef]/50"
+                    : "border-[#1d3840]/12 bg-[#faf7f0]/40"
                 }`}
               >
-                <span className="text-[10px] font-semibold text-slate-700 line-clamp-1 mb-2">
-                  {item.label} {item.required && <span className="text-rose-500">*</span>}
-                </span>
-
                 {isUploaded ? (
-                  <div className="space-y-1.5 w-full flex flex-col items-center">
-                    <div className="w-20 h-20 rounded border border-slate-200 bg-white overflow-hidden flex items-center justify-center p-1 shadow-2xs group relative">
-                      <img
-                        src={item.doc!.url}
-                        alt={item.label}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDoc({ url: item.doc!.url, title: item.label })}
-                        className="inline-flex items-center gap-1 text-[10px] text-[#285b63] font-bold hover:underline"
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc({ url: item.doc!.url, title: item.label })}
+                    className="w-16 h-16 rounded-lg border border-[#1d3840]/12 bg-white overflow-hidden flex items-center justify-center p-1 shrink-0 cursor-pointer hover:border-[#285b63] transition-colors"
+                    aria-label={`Preview ${item.label}`}
+                  >
+                    <img
+                      src={item.doc!.url}
+                      alt={item.label}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </button>
+                ) : (
+                  <div className="w-16 h-16 rounded-lg border border-dashed border-[#1d3840]/20 bg-white flex flex-col items-center justify-center text-[#536c72] shrink-0">
+                    <FileText className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#162d34] leading-snug truncate">
+                      {item.label}
+                      {item.required && <span className="text-[#c53b2c] ml-0.5">*</span>}
+                    </p>
+                  </div>
+
+                  <div>
+                    {isUploaded ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#285b63] bg-[#edf5f2] px-2 py-0.5 rounded-full">
+                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                        Uploaded
+                      </span>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                          item.required
+                            ? "text-[#c53b2c] bg-[#fdf1ef]"
+                            : "text-[#536c72] bg-white border border-[#1d3840]/12"
+                        }`}
                       >
-                        <Eye className="w-2.5 h-2.5" /> View
-                      </button>
-                      <span className="text-slate-300">•</span>
+                        {item.required ? "Required" : "Optional"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-0.5">
+                    {isUploaded ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc({ url: item.doc!.url, title: item.label })}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#285b63] hover:text-[#162d34] hover:underline cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Preview</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditStep(3)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#536c72] hover:text-[#162d34] hover:underline cursor-pointer"
+                        >
+                          <span>Replace</span>
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => onEditStep(3)}
-                        className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 hover:text-slate-800"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#c53b2c] hover:text-[#a82f22] hover:underline cursor-pointer"
                       >
-                        Edit
+                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{item.required ? "Upload Now" : "Add Document"}</span>
                       </button>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-teal-700 bg-teal-100/70 px-1.5 py-0.5 rounded">
-                      <CheckCircle2 className="w-2.5 h-2.5" /> Uploaded
-                    </span>
+                    )}
                   </div>
-                ) : (
-                  <div className="space-y-1.5 w-full flex flex-col items-center">
-                    <div className="w-20 h-20 rounded border border-dashed border-slate-300 bg-slate-100 flex flex-col items-center justify-center text-[10px] text-slate-400 p-1">
-                      <FileText className="w-5 h-5 text-slate-300 mb-1" />
-                      <span>No file</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onEditStep(3)}
-                      className="inline-flex items-center gap-1 text-[10px] text-rose-600 font-bold hover:underline"
-                    >
-                      <Edit3 className="w-2.5 h-2.5" /> {item.required ? "Upload Now" : "Upload (Optional)"}
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </ReviewSection>
 
       {/* ──────────────── IMAGE PREVIEW LIGHTBOX MODAL ──────────────── */}
       {previewDoc && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewDoc.title}
+          className="fixed inset-0 z-50 bg-[#162d34]/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
           onClick={() => setPreviewDoc(null)}
         >
           <div
-            className="bg-white rounded-2xl max-w-2xl w-full p-4 space-y-3 shadow-2xl relative border border-slate-200"
+            className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-3 shadow-2xl relative border border-[#1d3840]/15"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="flex items-center justify-between border-b border-[#1d3840]/10 pb-2.5">
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#285b63]" />
-                <h3 className="font-bold text-sm text-slate-800">{previewDoc.title}</h3>
+                <FileText className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+                <h3 className="font-editorial font-semibold text-base text-[#162d34]">
+                  {previewDoc.title}
+                </h3>
               </div>
               <button
                 type="button"
+                aria-label="Close document preview"
                 onClick={() => setPreviewDoc(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
+                className="w-9 h-9 rounded-xl bg-[#edf5f2] hover:bg-[#dcebe6] flex items-center justify-center text-[#162d34] transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="max-h-[70vh] overflow-auto flex items-center justify-center bg-slate-50 rounded-xl p-2 border border-slate-100">
+            <div className="max-h-[70vh] overflow-auto flex items-center justify-center bg-[#faf7f0] rounded-xl p-2 border border-[#1d3840]/10">
               <img
                 src={previewDoc.url}
                 alt={previewDoc.title}
-                className="max-h-[65vh] w-auto object-contain rounded shadow-xs"
+                className="max-h-[65vh] w-auto object-contain rounded"
               />
             </div>
 
@@ -550,15 +548,16 @@ export function EggRegistrationDetailsReview({
                 href={previewDoc.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-[#285b63] font-bold hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs text-[#285b63] font-semibold hover:underline"
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open in New Tab</span>
               </a>
               <Button
                 type="button"
                 size="sm"
                 onClick={() => setPreviewDoc(null)}
-                className="bg-[#285b63] hover:bg-[#1d464d] text-white text-xs px-4"
+                className="bg-[#1d3840] hover:bg-[#162d34] text-white text-xs px-4 rounded-xl cursor-pointer"
               >
                 Close
               </Button>

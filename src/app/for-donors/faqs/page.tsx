@@ -2,16 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-
-interface FaqItem {
-  question: string;
-  answer: string;
-}
+import { ArrowRight, Phone } from "lucide-react";
+import {
+  EditorialHero,
+  MobileStickyCta,
+  SubtleReveal,
+  AnimatedFaqAccordion,
+  type FaqEntry,
+} from "@/components/editorial/EditorialPrimitives";
 
 interface FaqCategory {
   title: string;
-  items: FaqItem[];
+  items: FaqEntry[];
 }
 
 const donorFaqs: FaqCategory[] = [
@@ -19,17 +21,20 @@ const donorFaqs: FaqCategory[] = [
     title: "Eligibility & Legal Criteria in India",
     items: [
       {
-        question: "What are the statutory qualifications to become an egg donor in India?",
+        question:
+          "What are the statutory qualifications to become an egg donor in India?",
         answer:
           "Under the Assisted Reproductive Technology (Regulation) Act, 2021, an oocyte (egg) donor must be an ever-married woman aged between 23 and 35 years who has at least one living healthy biological child of her own (minimum age 3 years). She must possess good physical and mental health, a normal BMI, and pass all genetic and infectious disease screenings.",
       },
       {
-        question: "What are the qualifications to become a sperm donor in India?",
+        question:
+          "What are the qualifications to become a sperm donor in India?",
         answer:
           "Under the ART Act 2021, a sperm donor must be a healthy male aged between 21 and 55 years with normal semen parameters, negative infectious disease screening, normal chromosomal karyotype (46,XY), and absence of hereditary genetic conditions. His semen sample is held in mandatory 180-day cryo-quarantine before clinical clearance.",
       },
       {
-        question: "How many times is an egg donor permitted to donate in India?",
+        question:
+          "How many times is an egg donor permitted to donate in India?",
         answer:
           "Under the ART Act, 2021, an oocyte donor is permitted to donate oocytes ONLY ONCE in her entire lifetime. Furthermore, her retrieved oocytes may not be distributed to more than one commissioning couple or intending woman. This statutory safeguard exists to protect donor health and prevent reproductive commercialization.",
       },
@@ -44,7 +49,8 @@ const donorFaqs: FaqCategory[] = [
     title: "Clinical Process & Health Safety",
     items: [
       {
-        question: "Will donating eggs affect my ability to have more children in the future?",
+        question:
+          "Will donating eggs affect my ability to have more children in the future?",
         answer:
           "No. Oocyte donation does not deplete your reproductive reserve or affect future fertility. In each natural menstrual cycle, a woman's ovaries recruit a cohort of follicles, of which normally only one matures while the others undergo natural atresia (degeneration). Stimulation medications merely allow this single natural monthly cohort to mature together so they can be retrieved.",
       },
@@ -79,7 +85,8 @@ const donorFaqs: FaqCategory[] = [
           "No. Under Sections 38 and 39 of the ART Act 2021, commercial sale, advertisement, or brokering of gametes is strictly forbidden and punishable by law. Donation is voluntary and altruistic. Donors receive statutory insurance coverage and permissible reimbursement for actual travel costs, clinic incidentals, and documented loss of wages.",
       },
       {
-        question: "Do donors incur any out-of-pocket medical or laboratory costs?",
+        question:
+          "Do donors incur any out-of-pocket medical or laboratory costs?",
         answer:
           "None. All clinical evaluations, blood screenings, ultrasound monitoring, medications, daycare procedures, and post-procedure checkups are fully covered by Mediyaz ART Bank.",
       },
@@ -87,16 +94,28 @@ const donorFaqs: FaqCategory[] = [
   },
 ];
 
+const categoryTabs = [
+  "All",
+  "Eligibility & Legal Criteria in India",
+  "Clinical Process & Health Safety",
+  "Statutory Insurance & Expense Reimbursement",
+];
+
+const donorResourceLinks = [
+  { href: "/for-donors", label: "Donor Overview" },
+  { href: "/for-donors/become-an-egg-donor", label: "Become an Egg Donor" },
+  {
+    href: "/for-donors/how-to-donate-eggs",
+    label: "Clinical Process Timeline",
+  },
+  {
+    href: "/for-donors/donor-compensation",
+    label: "Insurance & Reimbursement",
+  },
+];
+
 export default function DonorFaqsPage() {
   const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [openItems, setOpenItems] = useState<{ [key: string]: boolean }>({
-    "0-0": true,
-  });
-
-  const toggleItem = (catIndex: number, itemIndex: number) => {
-    const key = `${catIndex}-${itemIndex}`;
-    setOpenItems((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   const filteredCategories =
     activeCategory === "All"
@@ -104,169 +123,150 @@ export default function DonorFaqsPage() {
       : donorFaqs.filter((cat) => cat.title === activeCategory);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#414141]">
-      {/* ================= HERO ================= */}
-      <section className="relative w-full overflow-hidden">
-        <div className="absolute inset-0 z-0">
-          <Image
-            src="/img/about_4.webp"
-            alt="Donor FAQs - Mediyaz ART Bank India"
-            fill
-            priority
-            className="object-cover object-center"
-            sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/80 via-white/45 to-white/70" />
-        </div>
+    <div className="font-body w-full bg-white text-[#162d34] pb-20 lg:pb-0">
 
-        <div className="relative z-1 mx-auto w-full max-w-[1450px] px-6 pt-8 pb-10 sm:px-8 sm:pt-12 sm:pb-12 md:px-10 md:pt-16 md:pb-14 lg:px-16">
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal leading-tight text-[#1d3840]">
-            Prospective Donor FAQs
-          </h1>
-        </div>
-      </section>
+      <EditorialHero
+        title="Prospective Donor FAQs"
+        subtitle="Verified answers regarding sperm and egg donation eligibility, the single lifetime donation limit, mandatory 12-month IRDAI insurance, and statutory confidentiality."
+        imageSrc="/img/about_4.webp"
+        imageAlt="Donor FAQs - Mediyaz ART Bank India"
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "For Donors", href: "/for-donors" },
+          { label: "Donor FAQs" },
+        ]}
+      />
 
       {/* ================= MAIN CONTENT ================= */}
-      <section className="mx-auto max-w-[1450px] px-5 sm:px-8 md:px-10 lg:px-16">
-        <div className="grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12">
+        <div className="grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
           {/* LEFT CONTENT */}
           <article className="min-w-0">
-            <h2 className="font-serif text-3xl sm:text-4xl font-normal leading-tight text-[#285b62]">
-              Statutory Guidelines for Donors in India
-            </h2>
+            <SubtleReveal>
+              <h2 className="font-editorial text-3xl sm:text-4xl font-semibold leading-tight tracking-[-0.02em] text-[#162d34]">
+                Statutory Guidelines for Donors in India
+              </h2>
 
-            <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#555]">
-              Get verified answers regarding sperm and egg donation eligibility, the single lifetime donation limit for oocyte donors, mandatory 12-month IRDAI insurance, and full confidentiality under the Assisted Reproductive Technology (Regulation) Act, 2021.
-            </p>
+              <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#41595f] max-w-[65ch]">
+                Get verified answers regarding sperm and egg donation eligibility, the single lifetime donation limit for oocyte donors, mandatory 12-month IRDAI insurance, and full confidentiality under the Assisted Reproductive Technology (Regulation) Act, 2021.
+              </p>
 
-            {/* Category Filter Tabs */}
-            <div className="mt-8 flex flex-wrap gap-2 pb-4 border-b border-gray-100">
-              {["All", "Eligibility & Legal Criteria in India", "Clinical Process & Health Safety", "Statutory Insurance & Expense Reimbursement"].map(
-                (tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setActiveCategory(tab)}
-                    className={`rounded-full px-5 py-2 text-xs font-bold transition ${
-                      activeCategory === tab
-                        ? "bg-[#285d64] text-white shadow-xs"
-                        : "bg-[#edf3f1] text-[#2b5860] hover:bg-gray-200"
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                )
-              )}
-            </div>
+              {/* Category Filter Buttons */}
+              <div
+                role="group"
+                aria-label="Filter donor FAQs by category"
+                className="mt-8 flex flex-wrap gap-2 pb-5 border-b border-[#1d3840]/12"
+              >
+                {categoryTabs.map((tab) => {
+                  const isActive = activeCategory === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setActiveCategory(tab)}
+                      className={`focus-ring min-h-[44px] rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                        isActive
+                          ? "bg-[#1d3840] text-white"
+                          : "bg-[#edf5f2] text-[#162d34] hover:bg-[#1d3840]/10"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  );
+                })}
+              </div>
+            </SubtleReveal>
 
             {/* Accordion Categories */}
-            <div className="mt-8 space-y-8">
+            <div className="mt-8 space-y-10">
               {filteredCategories.map((cat, catIdx) => (
-                <div key={cat.title} className="space-y-4">
-                  <h3 className="text-xl font-bold text-[#285b62] font-serif border-b border-gray-100 pb-2">
-                    {cat.title}
-                  </h3>
-
-                  <div className="space-y-3">
-                    {cat.items.map((item, itemIdx) => {
-                      const isOpen = !!openItems[`${catIdx}-${itemIdx}`];
-                      return (
-                        <div
-                          key={item.question}
-                          className="rounded-2xl border border-gray-200 bg-white transition hover:border-[#285d64]/40"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleItem(catIdx, itemIdx)}
-                            className="flex w-full items-center justify-between p-5 sm:p-6 text-left"
-                            aria-expanded={isOpen}
-                          >
-                            <span className="font-serif text-base sm:text-lg font-semibold text-[#285b62] pr-4">
-                              {item.question}
-                            </span>
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#edf3f1] text-sm font-bold text-[#285b62]">
-                              {isOpen ? "−" : "+"}
-                            </span>
-                          </button>
-
-                          {isOpen && (
-                            <div className="border-t border-gray-100 px-5 pb-6 pt-4 sm:px-6 animate-fade-in">
-                              <p className="text-sm sm:text-base leading-relaxed text-[#555]">
-                                {item.answer}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <SubtleReveal key={cat.title} delay={catIdx * 0.04}>
+                  <section aria-label={cat.title}>
+                    <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-[#162d34] mb-4">
+                      {cat.title}
+                    </h3>
+                    <AnimatedFaqAccordion
+                      items={cat.items}
+                      defaultOpenIndex={catIdx === 0 ? 0 : null}
+                    />
+                  </section>
+                </SubtleReveal>
               ))}
             </div>
 
             {/* Ready to Apply Banner */}
-            <div className="mt-12 rounded-2xl bg-[#edf3f1] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-              <div>
-                <h4 className="text-lg font-bold text-[#285b62] font-serif">
-                  Ready to Check Your Eligibility?
-                </h4>
-                <p className="text-sm text-[#555] mt-1">
-                  Complete our confidential pre-screening form under Indian ART guidelines.
-                </p>
+            <SubtleReveal delay={0.08}>
+              <div className="mt-12 rounded-2xl bg-[#faf7f0] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-[#162d34]">
+                    Ready to Check Your Eligibility?
+                  </h3>
+                  <p className="mt-1.5 text-sm sm:text-[15px] text-[#41595f] leading-relaxed max-w-[65ch]">
+                    Complete our confidential pre-screening form under Indian ART guidelines.
+                  </p>
+                </div>
+                <Link
+                  href="/inquiry"
+                  className="focus-ring shrink-0 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] px-6 py-3 text-sm font-semibold text-white transition-colors"
+                >
+                  <span>Apply as a Donor</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
               </div>
-              <Link
-                href="/inquiry"
-                className="whitespace-nowrap rounded-xl bg-[#ff7468] px-6 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#ff5242]"
-              >
-                Apply as a Donor
-              </Link>
-            </div>
+            </SubtleReveal>
           </article>
 
           {/* RIGHT SIDEBAR */}
-          <aside className="space-y-8">
-            <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-              <h3 className="text-lg font-bold text-[#2b5862] font-serif mb-4">
-                Donor Resources
-              </h3>
-              <ul className="space-y-3 text-sm">
-                <li>
-                  <Link
-                    href="/for-donors"
-                    className="block py-1 text-[#285b62] hover:text-[#ff7468] font-medium"
-                  >
-                    → Donor Overview
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/for-donors/become-an-egg-donor"
-                    className="block py-1 text-[#285b62] hover:text-[#ff7468] font-medium"
-                  >
-                    → Become an Egg Donor
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/for-donors/how-to-donate-eggs"
-                    className="block py-1 text-[#285b62] hover:text-[#ff7468] font-medium"
-                  >
-                    → Clinical Process Timeline
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/for-donors/donor-compensation"
-                    className="block py-1 text-[#285b62] hover:text-[#ff7468] font-medium"
-                  >
-                    → Insurance &amp; Reimbursement
-                  </Link>
-                </li>
-              </ul>
+          <aside className="min-w-0">
+            <div className="lg:sticky lg:top-[128px] space-y-6">
+              <div className="rounded-2xl border border-[#1d3840]/12 bg-white p-6">
+                <h3 className="font-editorial text-lg font-semibold text-[#162d34] mb-3">
+                  Donor Resources
+                </h3>
+                <ul className="divide-y divide-[#1d3840]/10">
+                  {donorResourceLinks.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="focus-ring min-h-[44px] flex items-center justify-between gap-2 py-2.5 text-sm font-medium text-[#162d34] hover:text-[#c53b2c] transition-colors rounded-sm"
+                      >
+                        <span>{item.label}</span>
+                        <ArrowRight className="w-4 h-4 shrink-0 text-[#536c72]" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl bg-[#1d3840] p-6 text-white">
+                <h3 className="font-editorial text-xl font-semibold text-white">
+                  Speak With a Donor Coordinator
+                </h3>
+                <p className="mt-2 text-sm text-white/85 leading-relaxed">
+                  Have a specific medical or legal question? Our clinical coordinators provide confidential guidance on ART Act requirements.
+                </p>
+                <Link
+                  href="/inquiry"
+                  className="focus-ring mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#e3c582] hover:bg-[#d6b56d] py-2.5 px-4 text-sm font-semibold text-[#162d34] transition-colors"
+                >
+                  <span>Start Pre-Screening</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
+                <a
+                  href="tel:+919667780807"
+                  className="focus-ring mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 py-2.5 px-4 text-sm font-semibold text-white transition-colors"
+                >
+                  <Phone className="w-4 h-4 text-[#e3c582] shrink-0" aria-hidden="true" />
+                  <span>+91 96677 80807</span>
+                </a>
+              </div>
             </div>
           </aside>
         </div>
       </section>
+
+      <MobileStickyCta primaryLabel="Apply as a Donor" primaryHref="/inquiry" />
     </div>
   );
 }

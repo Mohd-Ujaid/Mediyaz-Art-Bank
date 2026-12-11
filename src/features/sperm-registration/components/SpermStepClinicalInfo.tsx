@@ -31,7 +31,7 @@ export function SpermStepClinicalInfo({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Abstinence Period (Days prior to donation)</label>
+          <label className="text-xs font-semibold text-[#41595f]">Abstinence Period (Days prior to donation)</label>
           <Input
             placeholder="e.g. 3 days"
             value={donorInfo.abstinencePeriod || ""}
@@ -40,12 +40,13 @@ export function SpermStepClinicalInfo({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Previous Semen Donation History</label>
+          <label className="text-xs font-semibold text-[#41595f]">Previous Semen Donation History</label>
           <select
             className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={donorInfo.previousDonationHistory || "No"}
+            value={donorInfo.previousDonationHistory || ""}
             onChange={(e) => updateDonorInfo({ previousDonationHistory: e.target.value as "Yes" | "No" })}
           >
+            <option value="">Select Option</option>
             <option value="No">No (First time donor)</option>
             <option value="Yes">Yes (Have donated previously)</option>
           </select>
@@ -54,7 +55,7 @@ export function SpermStepClinicalInfo({
         {donorInfo.previousDonationHistory === "Yes" && (
           <>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Number of Previous Donations</label>
+              <label className="text-xs font-semibold text-[#41595f]">Number of Previous Donations</label>
               <Input
                 placeholder="e.g. 2"
                 value={donorInfo.numberOfDonations || ""}
@@ -63,7 +64,7 @@ export function SpermStepClinicalInfo({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Last Donation Date</label>
+              <label className="text-xs font-semibold text-[#41595f]">Last Donation Date</label>
               <Input
                 type="date"
                 value={donorInfo.lastDonationDate || ""}
@@ -74,36 +75,39 @@ export function SpermStepClinicalInfo({
         )}
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Diabetes</label>
+          <label className="text-xs font-semibold text-[#41595f]">Diabetes</label>
           <select
             className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={medicalInfo.diabetes || "No"}
+            value={medicalInfo.diabetes || ""}
             onChange={(e) => updateMedicalInfo({ diabetes: e.target.value })}
           >
+            <option value="">Select Option</option>
             <option value="No">No</option>
             <option value="Yes">Yes</option>
           </select>
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Hypertension</label>
+          <label className="text-xs font-semibold text-[#41595f]">Hypertension</label>
           <select
             className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={medicalInfo.hypertension || "No"}
+            value={medicalInfo.hypertension || ""}
             onChange={(e) => updateMedicalInfo({ hypertension: e.target.value })}
           >
+            <option value="">Select Option</option>
             <option value="No">No</option>
             <option value="Yes">Yes</option>
           </select>
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Smoking Status</label>
+          <label className="text-xs font-semibold text-[#41595f]">Smoking Status</label>
           <select
             className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={medicalInfo.smokingStatus || "Never"}
+            value={medicalInfo.smokingStatus || ""}
             onChange={(e) => updateMedicalInfo({ smokingStatus: e.target.value })}
           >
+            <option value="">Select Option</option>
             <option value="Never">Never</option>
             <option value="Occasionally">Occasionally</option>
             <option value="Regularly">Regularly</option>
@@ -111,12 +115,13 @@ export function SpermStepClinicalInfo({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Alcohol Consumption</label>
+          <label className="text-xs font-semibold text-[#41595f]">Alcohol Consumption</label>
           <select
             className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={medicalInfo.alcoholConsumption || "Never"}
+            value={medicalInfo.alcoholConsumption || ""}
             onChange={(e) => updateMedicalInfo({ alcoholConsumption: e.target.value })}
           >
+            <option value="">Select Option</option>
             <option value="Never">Never</option>
             <option value="Socially">Socially</option>
             <option value="Regularly">Regularly</option>
@@ -124,7 +129,7 @@ export function SpermStepClinicalInfo({
         </div>
 
         <div className="space-y-1 md:col-span-2">
-          <label className="text-xs font-semibold text-slate-700">Medical / Surgical History Notes (Optional)</label>
+          <label className="text-xs font-semibold text-[#41595f]">Medical / Surgical History Notes (Optional)</label>
           <Input
             placeholder="Any relevant past health conditions or surgical procedures"
             value={medicalInfo.medicalHistory || ""}

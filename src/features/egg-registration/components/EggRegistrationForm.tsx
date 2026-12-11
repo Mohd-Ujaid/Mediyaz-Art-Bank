@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useEggFormStore } from "../store/egg-registration.store";
 import { EggRegistrationDetailsReview } from "./EggRegistrationDetailsReview";
 import { EggRegistrationReview } from "./EggRegistrationReview";
@@ -33,6 +35,7 @@ import {
   submitEggRegistrationAction,
 } from "../actions/egg-registration.actions";
 import {
+  Check,
   CheckCircle2,
   Phone,
   Loader2,
@@ -47,7 +50,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-export function EggRegistrationForm({ draftId }: { draftId?: string }) {
+export function EggRegistrationForm({
+  draftId,
+  onSubmitted,
+}: {
+  draftId?: string;
+  onSubmitted?: () => void;
+}) {
   const searchParams = useSearchParams();
   const store = useEggFormStore();
 
@@ -69,6 +78,9 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
   const [copiedId, setCopiedId] = useState(false);
   const [sameAsResidential, setSameAsResidential] = useState(false);
   const [restoredNotice, setRestoredNotice] = useState<{ show: boolean; step: number; id: string } | null>(null);
+
+  // Error & recovery state
+  const [formBannerError, setFormBannerError] = useState<string | null>(null);
 
   const [isSavingManual, setIsSavingManual] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
@@ -150,11 +162,14 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
           if (res.registration.status !== "DRAFT") {
             setIsSubmitted(true);
             setSubmittedRegId(res.registration.registrationId);
+            onSubmitted?.();
           } else {
             toast.success(`Resumed registration ${res.registration.registrationId} (Step ${resumeStep})!`);
           }
         } else {
-          toast.error(res.error || `Could not find draft ${urlDraftId}. Please check the ID.`);
+          const msg = res.error || `Could not find draft ${urlDraftId}. Please verify the ID or start a new registration.`;
+          setFormBannerError(msg);
+          toast.error(msg);
         }
       });
       return;
@@ -174,6 +189,7 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
           if (res.registration.status !== "DRAFT") {
             setIsSubmitted(true);
             setSubmittedRegId(res.registration.registrationId);
+            onSubmitted?.();
           } else if (res.registration.currentStep && !urlStep) {
             setCurrentStep(res.registration.currentStep);
             saveActiveSession({ currentStep: res.registration.currentStep });
@@ -193,7 +209,7 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
     }
 
     if (active && active.registrationId) {
-      setDetectedDraftSession(active);
+      queueMicrotask(() => setDetectedDraftSession(active));
     }
   }, []);
 
@@ -201,8 +217,8 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
   useEffect(() => {
     if (!isOtpVerified || !registrationId || isSubmitted) return;
 
-    setAutoSaveStatus("saving");
     const timer = setTimeout(async () => {
+      setAutoSaveStatus("saving");
       try {
         const allData = store.getAllFormData();
         await updateEggRegistrationStepAction(registrationId, { ...allData, currentStep });
@@ -587,8 +603,10 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
       });
 
       if (res.success) {
+        setFormBannerError(null);
         setIsSubmitted(true);
         setSubmittedRegId(targetId);
+        onSubmitted?.();
         clearActiveSession();
         store.resetForm();
         if (typeof window !== "undefined") {
@@ -599,11 +617,16 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
         }
         toast.success("Egg Donor Registration submitted successfully!");
       } else {
-        toast.error(res.error || "Submission failed. Please try again.");
+        const msg = res.error || "Submission failed. Please review your details and try again.";
+        setFormBannerError(msg);
+        toast.error(msg);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Submission error:", err);
-      toast.error(err?.message || "An unexpected error occurred during submission.");
+      const msg =
+        err instanceof Error ? err.message : "An unexpected error occurred during submission.";
+      setFormBannerError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -621,7 +644,36 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
 
   if (!isOtpVerified) {
     return (
-      <EggOtpGate
+      <div className="space-y-4">
+        {formBannerError && (
+          <div
+            role="alert"
+            className="font-body max-w-lg mx-auto px-4 pt-4"
+          >
+            <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs sm:text-sm flex items-start justify-between gap-3">
+              <div className="space-y-1 leading-relaxed">
+                <p className="font-semibold text-rose-950">Unable to Resume Draft</p>
+                <p>{formBannerError}</p>
+                <p className="text-xs text-rose-800 pt-1">
+                  Verify your Aadhaar &amp; mobile below to start fresh, or call{" "}
+                  <a href="tel:+919667780807" className="font-semibold underline">
+                    +91 96677 80807
+                  </a>
+                  .
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormBannerError(null)}
+                className="text-rose-700 hover:text-rose-950 p-1 rounded-lg cursor-pointer shrink-0"
+                aria-label="Dismiss error"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+        <EggOtpGate
         aadhaarInput={aadhaarInput}
         setAadhaarInput={setAadhaarInput}
         phoneInput={phoneInput}
@@ -677,293 +729,438 @@ export function EggRegistrationForm({ draftId }: { draftId?: string }) {
         onSendOtp={handleSendOtp}
         onVerifyOtp={handleVerifyOtp}
       />
+      </div>
     );
   }
 
+  const currentStepInfo =
+    EGG_WIZARD_STEPS.find((s) => s.step === currentStep) ?? EGG_WIZARD_STEPS[0];
+
+  const stepDescriptions: Record<number, string> = {
+    1: "Provide your legal identity, residential address, spouse details, and emergency contact.",
+    2: "Share your obstetric history, clinical measurements, and general medical background.",
+    3: "Upload clear identity proofs, passport photograph, and digital signature.",
+    4: "Verify every entered detail carefully before proceeding to statutory declarations.",
+    5: "Confirm mandatory ART Act 2021 declarations and submit your registration dossier.",
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-4">
-      <div className="mb-8">
-        <div className="flex items-center justify-between relative max-w-2xl mx-auto">
-          <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -translate-y-1/2 z-0" />
-          <div
-            className="absolute top-1/2 left-0 h-0.5 bg-[#285b63] -translate-y-1/2 z-0 transition-all duration-300"
-            style={{ width: `${((currentStep - 1) / 4) * 100}%` }}
-          />
-
-          {EGG_WIZARD_STEPS.map((item) => {
-            const isPassed = currentStep > item.step;
-            const isCurrent = currentStep === item.step;
-            return (
-              <div key={item.step} className="flex flex-col items-center z-10">
-                <div
-                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-colors ${
-                    isPassed
-                      ? "bg-[#285b63] text-white"
-                      : isCurrent
-                      ? "bg-[#285b63] text-white ring-4 ring-[#285b63]/20"
-                      : "bg-white border-2 border-gray-300 text-gray-400"
-                  }`}
-                >
-                  {isPassed ? <CheckCircle2 className="w-5 h-5" /> : item.step}
+    <MotionConfig reducedMotion="user">
+      <div className="font-body">
+        {/* ================= FOCUSED CLINICAL INTAKE TOP BAR ================= */}
+        <div className="sticky top-0 z-30 bg-[#faf7f0]/95 backdrop-blur-md border-b border-[#1d3840]/10">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Image
+                src="/img/logo.webp"
+                alt="Mediyaz ART Bank"
+                width={96}
+                height={32}
+                className="h-8 w-auto object-contain shrink-0"
+                priority
+              />
+              <span className="h-5 w-px bg-[#1d3840]/15 hidden sm:block" aria-hidden="true" />
+              <div className="min-w-0 hidden sm:block">
+                <p className="text-xs font-semibold text-[#162d34] truncate leading-tight">
+                  Egg Donor Dossier
+                </p>
+                <div className="flex items-center gap-1.5 text-[11px] text-[#536c72] leading-tight mt-0.5">
+                  {autoSaveStatus === "saving" ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin text-[#285b63]" aria-hidden="true" />
+                      <span>Saving draft…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
+                      <span>Auto-saved{lastSavedTime ? ` · ${lastSavedTime}` : ""}</span>
+                    </>
+                  )}
                 </div>
-                <span
-                  className={`text-[11px] font-medium mt-1.5 hidden sm:block ${
-                    isCurrent ? "text-[#285b63] font-bold" : "text-gray-500"
-                  }`}
-                >
-                  {item.label}
-                </span>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {restoredNotice && restoredNotice.show && (
-        <div className="mb-5 p-3.5 sm:p-4 rounded-2xl border border-emerald-300/80 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 text-emerald-950 flex items-center justify-between gap-3 shadow-xs animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <CheckCircle2 className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-xs sm:text-sm font-bold text-emerald-950">Draft Restored Automatically</p>
-                <span className="text-[10px] font-mono font-bold bg-emerald-200/80 text-emerald-900 px-2 py-0.5 rounded-full border border-emerald-300">
-                  ID: {restoredNotice.id}
-                </span>
-                <span className="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">
-                  Step {restoredNotice.step} of 5
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-emerald-800 mt-0.5">
-                All your previously filled details, phone (+91 {contactInfo.mobileNumber || phoneInput || "—"}), and Aadhaar have been safely restored.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setRestoredNotice(null)}
-            className="text-emerald-700 hover:text-emerald-950 p-1.5 rounded-xl hover:bg-emerald-200/50 transition shrink-0"
-            title="Dismiss notice"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
-      <Card className="border-border shadow-sm overflow-hidden">
-        <CardHeader className="bg-slate-50/70 border-b border-border py-2.5 px-4 sm:px-6 flex flex-row items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-2 shrink-0 flex-nowrap">
-            <span className="font-bold tracking-wider uppercase text-[11px] text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap shadow-2xs">
-              Egg Donor Form — Step {currentStep} of 5
-            </span>
-            {registrationId && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-[#285b63]/10 text-[#285b63] border border-[#285b63]/20 shrink-0 whitespace-nowrap">
-                ID: {registrationId}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {registrationId && (
                 <button
                   type="button"
                   onClick={() => handleCopyId(registrationId)}
-                  className="hover:text-black ml-0.5"
-                  title="Copy Registration ID"
+                  className="focus-ring inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-white text-[#162d34] border border-[#1d3840]/15 hover:border-[#285b63]/40 transition-colors cursor-pointer"
+                  aria-label="Copy Registration ID"
+                  title="Click to copy Registration ID"
                 >
-                  <Copy className="w-3 h-3" />
+                  <span className="truncate max-w-[130px] sm:max-w-none">{registrationId}</span>
+                  {copiedId ? (
+                    <Check className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3 h-3 text-[#285b63] shrink-0" aria-hidden="true" />
+                  )}
                 </button>
-              </span>
-            )}
-
-            {(contactInfo.mobileNumber || phoneInput) && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs shrink-0 whitespace-nowrap">
-                <Phone className="w-3 h-3 text-[#285b63]" />
-                <span>+91 {contactInfo.mobileNumber || phoneInput}</span>
-              </span>
-            )}
-
-            {(contactInfo.emailAddress || emailInput) && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs shrink-0 whitespace-nowrap">
-                <Mail className="w-3 h-3 text-[#285b63]" />
-                <span>{contactInfo.emailAddress || emailInput}</span>
-              </span>
-            )}
-
-            {(personalInfo.aadhaarNumber || aadhaarInput) && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs shrink-0 whitespace-nowrap">
-                <CreditCard className="w-3 h-3 text-[#285b63]" />
-                <span>
-                  {(() => {
-                    const raw = (personalInfo.aadhaarNumber || aadhaarInput).trim();
-                    return raw.length === 12
-                      ? `Aadhaar: ${raw.slice(0, 4)} ${raw.slice(4, 8)} ${raw.slice(8)}`
-                      : `Aadhaar: ${raw}`;
-                  })()}
-                </span>
-              </span>
-            )}
-
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs shrink-0 whitespace-nowrap">
-              {autoSaveStatus === "saving" ? (
-                <>
-                  <Loader2 className="w-3 h-3 animate-spin text-teal-600" />
-                  <span className="text-teal-900 font-semibold text-[11px]">Saving...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-900 font-semibold text-[11px]">Auto-saved</span>
-                  {lastSavedTime && <span className="text-[10px] text-emerald-700 font-mono">({lastSavedTime})</span>}
-                </>
               )}
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0 justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsExitModalOpen(true)}
-              className="h-8 px-2.5 text-xs text-rose-700 hover:text-rose-800 hover:bg-rose-50 rounded-lg gap-1.5 font-medium shrink-0 whitespace-nowrap"
-              title="Save draft and exit current session"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Exit Session</span>
-            </Button>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-6 md:p-8">
-          {currentStep === 1 && (
-            <EggStepPersonalInfo
-              personalInfo={personalInfo}
-              contactInfo={contactInfo}
-              emergencyContact={emergencyContact}
-              referral={referral}
-              agentCode={agentCode}
-              phoneInput={phoneInput}
-              sameAsResidential={sameAsResidential}
-              setSameAsResidential={setSameAsResidential}
-              setEmailInput={setEmailInput}
-              setAgentCode={setAgentCode}
-              errors={errors}
-              clearError={clearError}
-              updatePersonalInfo={updatePersonalInfo}
-              updateContactInfo={updateContactInfo}
-              updateEmergencyContact={updateEmergencyContact}
-              updateReferral={updateReferral}
-            />
-          )}
-
-          {currentStep === 2 && (
-            <EggStepClinicalInfo
-              donorInfo={donorInfo}
-              medicalInfo={medicalInfo}
-              errors={errors}
-              clearError={clearError}
-              updateDonorInfo={updateDonorInfo}
-              updateMedicalInfo={updateMedicalInfo}
-            />
-          )}
-
-          {currentStep === 3 && (
-            <EggStepDocuments
-              documents={documents}
-              errors={errors}
-              updateDocuments={updateDocuments}
-            />
-          )}
-
-          {currentStep === 4 && (
-            <EggRegistrationDetailsReview
-              registrationId={registrationId}
-              personalInfo={personalInfo}
-              contactInfo={contactInfo}
-              donorInfo={donorInfo}
-              medicalInfo={medicalInfo}
-              emergencyContact={emergencyContact}
-              referral={referral}
-              documents={documents}
-              onEditStep={(step) => goToStep(step)}
-            />
-          )}
-
-          {currentStep === 5 && (
-            <EggRegistrationReview
-              registrationId={registrationId}
-              personalInfo={personalInfo}
-              contactInfo={contactInfo}
-              donorInfo={donorInfo}
-              medicalInfo={medicalInfo}
-              documents={documents}
-              consent={consent}
-              errors={errors}
-              updateConsent={updateConsent}
-              onEditStep={(step) => goToStep(step)}
-            />
-          )}
-
-          <div className="pt-6 mt-6 border-t border-gray-200 flex items-center justify-between">
-            {currentStep > 1 ? (
-              <Button
-                variant="outline"
-                onClick={() => goToStep(Math.max(currentStep - 1, 1))}
-                className="text-xs font-bold gap-1.5"
+              <a
+                href="tel:+919667780807"
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#41595f] hover:text-[#162d34] hover:bg-[#edf5f2] transition-colors"
+                title="Need help? Call Mediyaz Match Desk"
               >
-                <ArrowLeft className="w-3.5 h-3.5" /> Back
-              </Button>
-            ) : (
-              <div />
-            )}
+                <Phone className="w-3.5 h-3.5 text-[#285b63]" aria-hidden="true" />
+                <span className="tabular-nums">+91 96677 80807</span>
+              </a>
 
-            <div className="flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleSaveDraftManual}
-                disabled={isSavingManual}
-                className="text-xs font-bold gap-1.5 border-teal-600/40 text-teal-800 hover:bg-teal-50 px-4 h-9 rounded-xl shadow-2xs"
-                title="Save current details to draft without advancing to next step"
+                size="sm"
+                onClick={() => setIsExitModalOpen(true)}
+                className="h-9 px-3 text-xs text-[#c53b2c] border-[#c53b2c]/25 bg-white hover:bg-[#fdf1ef] hover:text-[#a82f22] rounded-xl gap-1.5 font-semibold shrink-0 cursor-pointer"
+                title="Save draft and exit current session"
               >
-                {isSavingManual ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#285b63]" />
-                ) : (
-                  <Save className="w-3.5 h-3.5 text-[#285b63]" />
-                )}
-                Save as Draft
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Exit</span>
               </Button>
-
-              {currentStep < 5 ? (
-                <Button
-                  onClick={handleNextStep}
-                  disabled={isSaving}
-                  className="bg-[#285b63] hover:bg-[#1d464d] text-white text-xs font-bold gap-1.5 px-6 h-9 rounded-xl shadow-xs"
-                >
-                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-                  Next Step <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleFinalSubmit}
-                  disabled={isSubmitting}
-                  className="bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold gap-1.5 px-8 h-10 shadow-md rounded-xl"
-                >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CheckCircle2 className="w-4 h-4 mr-1" />}
-                  Submit Egg Donor Registration
-                </Button>
-              )}
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      <EggExitModal
-        open={isExitModalOpen}
-        isExiting={isExiting}
-        registrationId={registrationId}
-        currentStep={currentStep}
-        phoneInput={phoneInput}
-        aadhaarInput={aadhaarInput}
-        onClose={() => setIsExitModalOpen(false)}
-        onConfirmExit={handleConfirmExit}
-      />
-    </div>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+          {/* ================= STEPPER ================= */}
+          <div className="mb-6 sm:mb-7">
+            <div className="hidden sm:flex items-start justify-between relative max-w-3xl mx-auto">
+              <div className="absolute top-[18px] left-5 right-5 h-[2px] bg-[#1d3840]/12 z-0" />
+              <motion.div
+                className="absolute top-[18px] left-5 h-[2px] bg-[#1d3840] z-0 origin-left"
+                initial={false}
+                animate={{ width: `calc(${((currentStep - 1) / 4) * 100}% - ${((currentStep - 1) / 4) * 40}px)` }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              />
+
+              {EGG_WIZARD_STEPS.map((item) => {
+                const isPassed = currentStep > item.step;
+                const isCurrent = currentStep === item.step;
+                const StepWrapper = isPassed ? "button" : "div";
+                return (
+                  <StepWrapper
+                    key={item.step}
+                    {...(isPassed
+                      ? {
+                          type: "button" as const,
+                          onClick: () => goToStep(item.step),
+                          title: `Return to Step ${item.step}: ${item.label}`,
+                        }
+                      : {})}
+                    className={`flex flex-col items-center z-10 w-28 text-center ${
+                      isPassed ? "cursor-pointer group focus:outline-none" : ""
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-xs tabular-nums transition-all ${
+                        isPassed
+                          ? "bg-[#1d3840] text-[#e3c582] group-hover:bg-[#285b63] group-focus-visible:ring-2 group-focus-visible:ring-[#285b63] group-focus-visible:ring-offset-2"
+                          : isCurrent
+                          ? "bg-[#c53b2c] text-white ring-4 ring-[#c53b2c]/18"
+                          : "bg-white border border-[#1d3840]/20 text-[#536c72]"
+                      }`}
+                    >
+                      {isPassed ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> : item.step}
+                    </div>
+                    <span
+                      className={`text-[11px] mt-2 leading-tight transition-colors ${
+                        isCurrent
+                          ? "text-[#162d34] font-semibold"
+                          : isPassed
+                          ? "text-[#1d3840] font-medium group-hover:text-[#285b63]"
+                          : "text-[#536c72] font-medium"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </StepWrapper>
+                );
+              })}
+            </div>
+
+            {/* Mobile Compact Progress Header */}
+            <div className="sm:hidden space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[#162d34]">
+                  Step {currentStep} of 5 &middot; {currentStepInfo.label}
+                </span>
+                <span className="text-[11px] text-[#536c72] tabular-nums font-medium">
+                  {Math.round((currentStep / 5) * 100)}%
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[#1d3840]/12 overflow-hidden">
+                <motion.div
+                  className="h-full rounded-full bg-[#1d3840]"
+                  initial={false}
+                  animate={{ width: `${(currentStep / 5) * 100}%` }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ================= COMPACT DRAFT RESTORED STRIP ================= */}
+          <AnimatePresence>
+            {restoredNotice && restoredNotice.show && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="mb-4 px-4 py-2.5 rounded-xl border border-[#285b63]/20 bg-[#edf5f2] text-[#162d34] flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-[#285b63] shrink-0" aria-hidden="true" />
+                  <p className="truncate text-[#162d34]">
+                    <span className="font-semibold">Draft restored</span>
+                    <span className="text-[#41595f]">
+                      {" "}— continuing from Step {restoredNotice.step} with your verified phone and Aadhaar.
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRestoredNotice(null)}
+                  className="focus-ring text-[#536c72] hover:text-[#162d34] p-1 rounded-lg hover:bg-white/70 transition-colors shrink-0 cursor-pointer"
+                  aria-label="Dismiss notice"
+                  title="Dismiss notice"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* ================= ERROR / FAILURE BANNER ================= */}
+          {formBannerError && (
+            <div
+              role="alert"
+              className="mb-5 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 flex items-start justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                <span className="font-semibold shrink-0">Action Needed:</span>
+                <span>{formBannerError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormBannerError(null)}
+                className="text-rose-700 hover:text-rose-950 p-1 rounded-lg cursor-pointer shrink-0"
+                aria-label="Dismiss error"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* ================= MAIN WIZARD CARD ================= */}
+          <Card className="rounded-2xl border border-[#1d3840]/12 bg-white shadow-none overflow-hidden">
+            {/* Clinical Dossier Header */}
+            <div className="bg-white border-b border-[#1d3840]/10">
+              <div className="px-5 sm:px-8 pt-6 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="font-editorial text-2xl sm:text-[1.75rem] font-semibold tracking-[-0.02em] text-[#162d34] leading-tight">
+                    {currentStepInfo.label}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#41595f] mt-1.5 leading-relaxed max-w-[65ch]">
+                    {stepDescriptions[currentStep]}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#536c72] tabular-nums shrink-0">
+                  Step {currentStep} of 5
+                </span>
+              </div>
+
+              {/* Verified Identity Strip */}
+              {(contactInfo.mobileNumber || phoneInput || personalInfo.aadhaarNumber || aadhaarInput || contactInfo.emailAddress || emailInput) && (
+                <div className="bg-[#faf7f0]/75 border-t border-[#1d3840]/10 px-5 sm:px-8 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#41595f]">
+                  {(contactInfo.mobileNumber || phoneInput) && (
+                    <span className="inline-flex items-center gap-1.5 font-mono font-medium">
+                      <Phone className="w-3 h-3 text-[#285b63]" aria-hidden="true" />
+                      <span>+91 {contactInfo.mobileNumber || phoneInput}</span>
+                    </span>
+                  )}
+
+                  {(personalInfo.aadhaarNumber || aadhaarInput) && (
+                    <span className="inline-flex items-center gap-1.5 font-mono font-medium">
+                      <CreditCard className="w-3 h-3 text-[#285b63]" aria-hidden="true" />
+                      <span>
+                        {(() => {
+                          const raw = (personalInfo.aadhaarNumber || aadhaarInput).trim();
+                          return raw.length === 12
+                            ? `Aadhaar ${raw.slice(0, 4)} ${raw.slice(4, 8)} ${raw.slice(8)}`
+                            : `Aadhaar ${raw}`;
+                        })()}
+                      </span>
+                    </span>
+                  )}
+
+                  {(contactInfo.emailAddress || emailInput) && (
+                    <span className="inline-flex items-center gap-1.5 font-mono font-medium max-w-full truncate">
+                      <Mail className="w-3 h-3 text-[#285b63] shrink-0" aria-hidden="true" />
+                      <span className="truncate">{contactInfo.emailAddress || emailInput}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <CardContent className="donor-wizard-form p-5 sm:p-8">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={currentStep}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {currentStep === 1 && (
+                  <EggStepPersonalInfo
+                    personalInfo={personalInfo}
+                    contactInfo={contactInfo}
+                    emergencyContact={emergencyContact}
+                    referral={referral}
+                    agentCode={agentCode}
+                    phoneInput={phoneInput}
+                    sameAsResidential={sameAsResidential}
+                    setSameAsResidential={setSameAsResidential}
+                    setEmailInput={setEmailInput}
+                    setAgentCode={setAgentCode}
+                    errors={errors}
+                    clearError={clearError}
+                    updatePersonalInfo={updatePersonalInfo}
+                    updateContactInfo={updateContactInfo}
+                    updateEmergencyContact={updateEmergencyContact}
+                    updateReferral={updateReferral}
+                  />
+                )}
+
+                {currentStep === 2 && (
+                  <EggStepClinicalInfo
+                    donorInfo={donorInfo}
+                    medicalInfo={medicalInfo}
+                    errors={errors}
+                    clearError={clearError}
+                    updateDonorInfo={updateDonorInfo}
+                    updateMedicalInfo={updateMedicalInfo}
+                  />
+                )}
+
+                {currentStep === 3 && (
+                  <EggStepDocuments
+                    documents={documents}
+                    errors={errors}
+                    updateDocuments={updateDocuments}
+                  />
+                )}
+
+                {currentStep === 4 && (
+                  <EggRegistrationDetailsReview
+                    registrationId={registrationId}
+                    personalInfo={personalInfo}
+                    contactInfo={contactInfo}
+                    donorInfo={donorInfo}
+                    medicalInfo={medicalInfo}
+                    emergencyContact={emergencyContact}
+                    referral={referral}
+                    documents={documents}
+                    onEditStep={(step) => goToStep(step)}
+                  />
+                )}
+
+                {currentStep === 5 && (
+                  <EggRegistrationReview
+                    registrationId={registrationId}
+                    personalInfo={personalInfo}
+                    contactInfo={contactInfo}
+                    donorInfo={donorInfo}
+                    medicalInfo={medicalInfo}
+                    documents={documents}
+                    consent={consent}
+                    errors={errors}
+                    updateConsent={updateConsent}
+                    onEditStep={(step) => goToStep(step)}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Grounded Footer Controls */}
+            <div className="-mx-5 sm:-mx-8 -mb-5 sm:-mb-8 mt-8 px-5 sm:px-8 py-4 bg-[#faf7f0]/75 border-t border-[#1d3840]/10 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+              {currentStep > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => goToStep(Math.max(currentStep - 1, 1))}
+                  className="min-h-[44px] px-5 rounded-xl border-[#1d3840]/20 bg-white text-[#162d34] hover:bg-[#edf5f2] text-xs sm:text-sm font-semibold gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Back</span>
+                </Button>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSaveDraftManual}
+                  disabled={isSavingManual}
+                  className="min-h-[44px] text-xs sm:text-sm font-semibold gap-1.5 border-[#285b63]/30 bg-white text-[#1d3840] hover:bg-[#edf5f2] px-4 rounded-xl cursor-pointer"
+                  title="Save current details to draft without advancing to next step"
+                >
+                  {isSavingManual ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#285b63]" aria-hidden="true" />
+                  ) : (
+                    <Save className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+                  )}
+                  <span>Save as Draft</span>
+                </Button>
+
+                {currentStep < 5 ? (
+                  <Button
+                    type="button"
+                    onClick={handleNextStep}
+                    disabled={isSaving}
+                    className="min-h-[44px] bg-[#1d3840] hover:bg-[#162d34] text-white text-xs sm:text-sm font-semibold gap-1.5 px-6 rounded-xl cursor-pointer"
+                  >
+                    {isSaving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                    <span>Next Step</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleFinalSubmit}
+                    disabled={isSubmitting}
+                    className="min-h-[46px] bg-[#c53b2c] hover:bg-[#a82f22] text-white text-xs sm:text-sm font-semibold gap-2 px-7 rounded-xl cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>Submit Egg Donor Registration</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <EggExitModal
+          open={isExitModalOpen}
+          isExiting={isExiting}
+          registrationId={registrationId}
+          currentStep={currentStep}
+          phoneInput={phoneInput}
+          aadhaarInput={aadhaarInput}
+          onClose={() => setIsExitModalOpen(false)}
+          onConfirmExit={handleConfirmExit}
+        />
+        </div>
+      </div>
+    </MotionConfig>
   );
 }

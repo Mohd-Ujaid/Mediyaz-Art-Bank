@@ -9,16 +9,13 @@ import {
   Copy,
   Check,
   CreditCard,
-  Building2,
-  Phone,
-  Mail,
   User,
-  MapPin,
   Loader2,
   Lock,
+  AlertCircle,
+  ArrowRight,
+  ShieldCheck,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 const INDIAN_STATES = [
@@ -27,19 +24,30 @@ const INDIAN_STATES = [
   "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
   "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
   "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
-  "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Chandigarh"
+  "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Chandigarh",
 ];
+
+interface RegisteredPartner {
+  fullName: string;
+  agentCode: string;
+  referName?: string;
+}
+
+const INPUT_CLS =
+  "w-full min-h-[44px] rounded-xl border border-[#1d3840]/20 bg-[#faf7f0]/45 px-3.5 py-2.5 text-sm text-[#162d34] placeholder:text-[#536c72] transition-colors focus:bg-white focus:border-[#285b63] focus:outline-none focus:ring-2 focus:ring-[#285b63]/20";
+
+const LABEL_CLS = "block text-xs font-semibold text-[#162d34] mb-1.5";
 
 export default function ReferPartnerPage() {
   const router = useRouter();
 
-  // Mode: "signin" | "signup"
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
 
   // Sign In state
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   // Sign Up state
   const [fullName, setFullName] = useState("");
@@ -58,15 +66,18 @@ export default function ReferPartnerPage() {
 
   const [customReferName, setCustomReferName] = useState("");
   const [signupLoading, setSignupLoading] = useState(false);
-  const [registeredPartner, setRegisteredPartner] = useState<any>(null);
+  const [signupError, setSignupError] = useState<string | null>(null);
+  const [registeredPartner, setRegisteredPartner] = useState<RegisteredPartner | null>(null);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
 
-  // Handle Partner Sign In
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginError(null);
 
     if (!loginIdentifier.trim()) {
-      toast.error("Please enter your Refer Name (e.g. PRIYASHARMA) or 10-digit mobile number.");
+      const msg = "Please enter your Refer Name (e.g. PRIYASHARMA) or 10-digit mobile number.";
+      setLoginError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -90,37 +101,51 @@ export default function ReferPartnerPage() {
         } catch {}
         router.push(`/refer-partner/dashboard?code=${data.agent.agentCode}`);
       } else {
-        toast.error(data.error || "Sign in failed. Please verify credentials.");
+        const msg = data.error || "Sign in failed. Please verify your Refer Name and password.";
+        setLoginError(msg);
+        toast.error(msg);
       }
     } catch {
-      toast.error("Network connection error. Please try again.");
+      const msg = "Network connection error. Please check your internet connection and try again.";
+      setLoginError(msg);
+      toast.error(msg);
     } finally {
       setLoginLoading(false);
     }
   };
 
-  // Handle Partner Sign Up
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSignupError(null);
 
     if (!fullName.trim()) {
-      toast.error("Please enter your full name.");
+      const msg = "Please enter your full name.";
+      setSignupError(msg);
+      toast.error(msg);
       return;
     }
     if (!mobileNumber.trim() || mobileNumber.replace(/[^0-9]/g, "").length < 10) {
-      toast.error("Please enter a valid 10-digit mobile phone number.");
+      const msg = "Please enter a valid 10-digit mobile phone number.";
+      setSignupError(msg);
+      toast.error(msg);
       return;
     }
     if (!password.trim() || password.trim().length < 8) {
-      toast.error("Please set a password of at least 8 characters.");
+      const msg = "Please set a password of at least 8 characters.";
+      setSignupError(msg);
+      toast.error(msg);
       return;
     }
     if (!city.trim()) {
-      toast.error("Please enter your city.");
+      const msg = "Please enter your city.";
+      setSignupError(msg);
+      toast.error(msg);
       return;
     }
     if (!state.trim()) {
-      toast.error("Please select your state.");
+      const msg = "Please select your state.";
+      setSignupError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -157,10 +182,14 @@ export default function ReferPartnerPage() {
         } catch {}
         toast.success(data.message || "Referral Partner registration successful!");
       } else {
-        toast.error(data.error || "Failed to register partner.");
+        const msg = data.error || "Failed to register partner. Please review your details.";
+        setSignupError(msg);
+        toast.error(msg);
       }
     } catch {
-      toast.error("Network connection error. Please try again.");
+      const msg = "Network connection error. Please check your internet connection and try again.";
+      setSignupError(msg);
+      toast.error(msg);
     } finally {
       setSignupLoading(false);
     }
@@ -173,91 +202,108 @@ export default function ReferPartnerPage() {
     setTimeout(() => setCopiedLink(null), 2500);
   };
 
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://mediyaz.org";
+  const baseUrl =
+    typeof window !== "undefined" ? window.location.origin : "https://mediyazartbank.com";
 
-  // If partner just registered, show their new Refer Name with a direct link to their Dashboard
   if (registeredPartner) {
     const referId = registeredPartner.referName || registeredPartner.agentCode;
     const eggLink = `${baseUrl}/register/egg?ref=${referId}`;
 
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 via-teal-50/30 to-white py-12 px-4 sm:px-6">
-        <div className="max-w-xl mx-auto animate-in fade-in zoom-in-95 duration-300">
-          <div className="bg-white rounded-3xl border border-teal-100 p-8 shadow-xl space-y-6 text-center">
-            
-            <div className="w-16 h-16 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-
-            <div>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200/60 mb-2">
-                Official Mediyaz Refer Partner Program
-              </span>
-              <h1 className="text-2xl font-black text-slate-900">
-                Partner Registration Successful!
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Welcome {registeredPartner.fullName}. Your unique Refer Name has been generated and activated.
-              </p>
-            </div>
-
-            {/* Refer Name Display */}
-            <div className="p-6 bg-gradient-to-br from-teal-500/10 via-slate-50 to-white border-2 border-teal-500/30 rounded-2xl space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Your Unique Refer Name
-              </p>
-              <div className="flex items-center justify-center gap-3">
-                <span className="text-3xl font-black tracking-widest text-teal-800 font-mono">
-                  {referId}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(referId, "code")}
-                  className="p-2 rounded-xl bg-white border border-teal-200 text-teal-700 hover:bg-teal-50 transition-colors shadow-xs cursor-pointer"
-                  title="Copy Refer Name"
-                >
-                  {copiedLink === "code" ? <Check className="w-4 h-4 text-teal-600" /> : <Copy className="w-4 h-4" />}
-                </button>
+      <div className="min-h-screen bg-[#faf7f0] py-12 px-4 sm:px-6 font-body">
+        <div className="max-w-xl mx-auto">
+          <div className="bg-white rounded-2xl border border-[#1d3840]/12 overflow-hidden">
+            <div className="bg-[#edf5f2] border-b border-[#285b63]/15 px-6 sm:px-8 py-8 text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-white border border-[#285b63]/20 text-[#285b63] flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
               </div>
-              <p className="text-[11px] text-slate-500 pt-1">
-                Prospective egg donor candidates select <span className="font-semibold text-slate-700">&quot;Refer&quot;</span> and enter Refer Name <span className="font-mono font-bold text-teal-700">{referId}</span> during registration.
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white text-[#285b63] border border-[#285b63]/20">
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Official Mediyaz Refer Partner Program</span>
+              </div>
+              <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#162d34]">
+                Partner Registration Successful
+              </h1>
+              <p className="text-sm text-[#41595f] max-w-md mx-auto">
+                Welcome, {registeredPartner.fullName}. Your unique Refer Name has been generated and activated.
               </p>
             </div>
 
-            {/* 1-Click Egg Donor Referral Link */}
-            <div className="space-y-2 text-left">
-              <p className="text-xs font-bold text-slate-700">1-Click Auto-Fill Egg Donor Referral Link</p>
-              
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold text-rose-700 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" /> Egg Donor Link (Auto-fills Refer Name)
+            <div className="p-6 sm:p-8 space-y-6">
+              <div className="p-5 sm:p-6 bg-[#faf7f0] border border-[#1d3840]/12 rounded-2xl text-center space-y-2">
+                <p className="text-xs font-semibold text-[#536c72]">
+                  Your Unique Refer Name
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <span className="text-2xl sm:text-3xl font-bold tracking-wider text-[#162d34] font-mono tabular-nums">
+                    {referId}
                   </span>
                   <button
                     type="button"
-                    onClick={() => copyToClipboard(eggLink, "egg")}
-                    className="text-[11px] font-bold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
+                    aria-label="Copy Refer Name"
+                    onClick={() => copyToClipboard(referId, "code")}
+                    className="focus-ring min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white border border-[#1d3840]/20 text-[#1d3840] hover:bg-[#edf5f2] transition-colors cursor-pointer"
                   >
-                    {copiedLink === "egg" ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy Link</>}
+                    {copiedLink === "code" ? (
+                      <Check className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-4 h-4" aria-hidden="true" />
+                    )}
                   </button>
                 </div>
-                <p className="text-[11px] font-mono text-slate-500 truncate">{eggLink}</p>
+                <p className="text-xs text-[#41595f] pt-1 leading-relaxed">
+                  Prospective egg donor candidates select{" "}
+                  <strong className="text-[#162d34]">&ldquo;Refer&rdquo;</strong> and enter{" "}
+                  <span className="font-mono font-semibold text-[#285b63]">{referId}</span> during registration.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#162d34]">
+                  1-Click Auto-Fill Egg Donor Referral Link
+                </p>
+                <div className="p-4 rounded-xl border border-[#1d3840]/12 bg-[#faf7f0]/60 space-y-2">
+                  <div className="flex justify-between items-center gap-2 text-xs">
+                    <span className="font-semibold text-[#c53b2c] flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#c53b2c]" aria-hidden="true" />
+                      Egg Donor Link (Auto-fills Refer Name)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(eggLink, "egg")}
+                      className="focus-ring min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-[#285b63] hover:bg-[#edf5f2] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      {copiedLink === "egg" ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" /> Copy Link
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xs font-mono text-[#41595f] truncate">{eggLink}</p>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-[#1d3840]/10 flex flex-col sm:flex-row gap-3">
+                <Link
+                  href={`/refer-partner/dashboard?code=${referId}`}
+                  className="focus-ring min-h-[46px] flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d3840] hover:bg-[#162d34] px-5 py-3 text-sm font-semibold text-white transition-colors"
+                >
+                  <span>Open Partner Dashboard</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/"
+                  className="focus-ring min-h-[46px] inline-flex items-center justify-center rounded-xl border border-[#1d3840]/20 bg-white hover:bg-[#edf5f2] px-5 py-3 text-sm font-semibold text-[#162d34] transition-colors"
+                >
+                  Back to Home
+                </Link>
               </div>
             </div>
-
-            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
-              <Link href={`/refer-partner/dashboard?code=${referId}`} className="w-full">
-                <Button className="w-full rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs h-11 flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-teal-600/20">
-                  Open Partner Dashboard &rarr;
-                </Button>
-              </Link>
-              <Link href="/" className="w-full">
-                <Button variant="outline" className="w-full rounded-xl text-xs h-10 border-slate-200 text-slate-600 cursor-pointer">
-                  Back to Home
-                </Button>
-              </Link>
-            </div>
-
           </div>
         </div>
       </div>
@@ -265,113 +311,154 @@ export default function ReferPartnerPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-teal-50/20 to-white py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-[#faf7f0] py-10 sm:py-14 px-4 sm:px-6 font-body">
       <div className="max-w-3xl mx-auto space-y-8">
-
-        {/* Hero Header */}
+        {/* Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 shadow-xs">
-            Clinical Outreach &amp; Facilitation Program
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#edf5f2] text-[#285b63] border border-[#285b63]/20">
+            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Clinical Outreach &amp; Facilitation Program</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Partner with Mediyaz ART Clinic
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#162d34] tracking-[-0.02em]">
+            Partner with Mediyaz ART Bank
           </h1>
-          <p className="text-sm text-slate-500 max-w-xl mx-auto">
+          <p className="text-sm sm:text-base text-[#41595f] max-w-[58ch] mx-auto leading-relaxed">
             Coordinate prospective donors and clinical linkages with Mediyaz ART Bank. Track verification milestones and statutory facilitation allowances in strict compliance with the ART Act 2021.
           </p>
         </div>
 
-        {/* Auth Mode Toggle: Sign In vs Register */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden">
-          
-          <div className="flex border-b border-slate-200 bg-slate-50/50">
+        {/* Auth Container */}
+        <div className="bg-white rounded-2xl border border-[#1d3840]/12 overflow-hidden">
+          <div
+            role="group"
+            aria-label="Partner portal authentication mode"
+            className="grid grid-cols-2 border-b border-[#1d3840]/12 bg-[#edf5f2]/60"
+          >
             <button
               type="button"
-              onClick={() => setAuthMode("signin")}
-              className={`flex-1 py-4 text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+              aria-pressed={authMode === "signin"}
+              onClick={() => {
+                setAuthMode("signin");
+                setLoginError(null);
+              }}
+              className={`focus-ring min-h-[52px] px-4 py-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 ${
                 authMode === "signin"
-                  ? "bg-white text-teal-700 border-b-2 border-teal-600 font-black shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white text-[#162d34] border-b-2 border-[#1d3840]"
+                  : "text-[#41595f] hover:text-[#162d34]"
               }`}
             >
-              <Lock className="w-4 h-4" /> Sign In to Partner Portal
+              <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Sign In to Portal</span>
             </button>
             <button
               type="button"
-              onClick={() => setAuthMode("signup")}
-              className={`flex-1 py-4 text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+              aria-pressed={authMode === "signup"}
+              onClick={() => {
+                setAuthMode("signup");
+                setSignupError(null);
+              }}
+              className={`focus-ring min-h-[52px] px-4 py-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 ${
                 authMode === "signup"
-                  ? "bg-white text-teal-700 border-b-2 border-teal-600 font-black shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white text-[#162d34] border-b-2 border-[#1d3840]"
+                  : "text-[#41595f] hover:text-[#162d34]"
               }`}
             >
-              <Users className="w-4 h-4" /> Register as New Partner
+              <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Register as Partner</span>
             </button>
           </div>
 
           {/* SIGN IN FORM */}
           {authMode === "signin" && (
             <div className="p-6 sm:p-10 max-w-md mx-auto space-y-6">
-              <div className="text-center space-y-1">
-                <h2 className="text-xl font-black text-slate-900">Welcome Back</h2>
-                <p className="text-xs text-slate-500">
+              <div className="text-center space-y-1.5">
+                <h2 className="font-editorial text-2xl font-semibold text-[#162d34]">
+                  Welcome Back
+                </h2>
+                <p className="text-sm text-[#41595f] leading-relaxed">
                   Access referred candidate status, clinical screening milestones, and facilitation reimbursement records.
                 </p>
               </div>
 
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Refer Name or Mobile Number *</label>
-                  <Input
+              {loginError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#c53b2c]/30 bg-[#c53b2c]/8 px-4 py-3 text-sm text-[#162d34] flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 text-[#c53b2c] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSignIn} noValidate className="space-y-4">
+                <div>
+                  <label htmlFor="partner-login-id" className={LABEL_CLS}>
+                    Refer Name or Mobile Number <span className="text-[#c53b2c]">*</span>
+                  </label>
+                  <input
+                    id="partner-login-id"
                     type="text"
-                    placeholder="e.g. PRIYASHARMA or 9876543210"
+                    placeholder="Enter Refer Name or 10-digit mobile"
                     value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    className="h-11 rounded-xl text-xs"
+                    onChange={(e) => {
+                      setLoginIdentifier(e.target.value);
+                      if (loginError) setLoginError(null);
+                    }}
+                    className={INPUT_CLS}
+                    aria-invalid={Boolean(loginError)}
                     required
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center">
-                    <label className="text-xs font-bold text-slate-700">Password / PIN *</label>
-                  </div>
-                  <Input
+                <div>
+                  <label htmlFor="partner-login-password" className={LABEL_CLS}>
+                    Password / PIN <span className="text-[#c53b2c]">*</span>
+                  </label>
+                  <input
+                    id="partner-login-password"
                     type="password"
                     placeholder="Enter your partner password"
                     value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="h-11 rounded-xl text-xs"
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
+                      if (loginError) setLoginError(null);
+                    }}
+                    className={INPUT_CLS}
                   />
-                  <p className="text-[11px] text-slate-400">
-                    If created by clinic admin without a password, enter your desired password to set it.
+                  <p className="text-xs text-[#536c72] mt-1.5 leading-relaxed">
+                    If your account was created by the Mediyaz clinical desk without a password, enter your desired password to set it.
                   </p>
                 </div>
 
-                <Button
+                <button
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs h-11 flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-teal-600/20 mt-2"
+                  className="focus-ring w-full min-h-[46px] rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] disabled:opacity-60 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer mt-2"
                 >
                   {loginLoading ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Verifying Account...
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Verifying Account…</span>
                     </>
                   ) : (
                     <>
-                      Sign In to Dashboard &rarr;
+                      <span>Sign In to Dashboard</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </>
                   )}
-                </Button>
+                </button>
               </form>
 
-              <div className="text-center pt-2">
-                <p className="text-xs text-slate-500">
+              <div className="text-center pt-2 border-t border-[#1d3840]/10">
+                <p className="text-sm text-[#41595f]">
                   New to the program?{" "}
                   <button
                     type="button"
-                    onClick={() => setAuthMode("signup")}
-                    className="font-bold text-teal-600 hover:underline cursor-pointer"
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setSignupError(null);
+                    }}
+                    className="focus-ring font-semibold text-[#285b63] hover:text-[#c53b2c] underline underline-offset-2 cursor-pointer rounded-sm"
                   >
                     Register as Refer Partner
                   </button>
@@ -382,115 +469,151 @@ export default function ReferPartnerPage() {
 
           {/* SIGN UP FORM */}
           {authMode === "signup" && (
-            <form onSubmit={handleSignUp} className="p-6 sm:p-10 space-y-6">
-              
+            <form onSubmit={handleSignUp} noValidate className="p-6 sm:p-10 space-y-7">
+              {signupError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#c53b2c]/30 bg-[#c53b2c]/8 px-4 py-3 text-sm text-[#162d34] flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 text-[#c53b2c] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{signupError}</span>
+                </div>
+              )}
+
               {/* Personal & Organization Details */}
               <div className="space-y-4">
-                <div className="border-b border-slate-100 pb-2">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <User className="w-4 h-4 text-teal-600" />
-                    Partner Information
-                  </h3>
-                  <p className="text-xs text-slate-400">Provide your basic contact information to generate your Refer ID.</p>
+                <div className="border-b border-[#1d3840]/12 pb-2.5">
+                  <h2 className="font-editorial text-xl font-semibold text-[#162d34] flex items-center gap-2">
+                    <User className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+                    <span>Partner Information</span>
+                  </h2>
+                  <p className="text-xs text-[#536c72] mt-1">
+                    Provide your basic contact information to generate your official Refer ID.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Full Name *</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-full-name" className={LABEL_CLS}>
+                      Full Name <span className="text-[#c53b2c]">*</span>
+                    </label>
+                    <input
+                      id="partner-full-name"
                       type="text"
-                      placeholder="e.g. Rajesh Sharma"
+                      placeholder="Full legal name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                       required
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Mobile Number (10 Digits) *</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-mobile" className={LABEL_CLS}>
+                      Mobile Number (10 Digits) <span className="text-[#c53b2c]">*</span>
+                    </label>
+                    <input
+                      id="partner-mobile"
                       type="tel"
-                      placeholder="e.g. 9876543210"
+                      inputMode="tel"
+                      placeholder="10-digit mobile number"
                       value={mobileNumber}
                       onChange={(e) => setMobileNumber(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={`${INPUT_CLS} tabular-nums`}
                       required
                     />
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Email Address (Optional)</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-email" className={LABEL_CLS}>
+                      Email Address (Optional)
+                    </label>
+                    <input
+                      id="partner-email"
                       type="email"
-                      placeholder="rajesh@example.com"
+                      placeholder="your.email@domain.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Create Password / PIN *</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-password" className={LABEL_CLS}>
+                      Create Password <span className="text-[#c53b2c]">*</span>
+                    </label>
+                    <input
+                      id="partner-password"
                       type="password"
-                      placeholder="Minimum 4 characters"
+                      placeholder="Minimum 8 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                       required
                     />
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Clinic / Organization Name (Optional)</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-agency" className={LABEL_CLS}>
+                      Clinic / Organization Name (Optional)
+                    </label>
+                    <input
+                      id="partner-agency"
                       type="text"
-                      placeholder="e.g. LifeCare Fertility Clinic"
+                      placeholder="Clinic or organization name"
                       value={agencyName}
                       onChange={(e) => setAgencyName(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Choose Unique Refer Name (Optional)</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-refer-name" className={LABEL_CLS}>
+                      Choose Unique Refer Name (Optional)
+                    </label>
+                    <input
+                      id="partner-refer-name"
                       type="text"
-                      placeholder="e.g. PRIYASHARMA (Auto-created if left blank)"
+                      placeholder="Auto-created if left blank"
                       value={customReferName}
-                      onChange={(e) => setCustomReferName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase())}
-                      className="rounded-xl h-10 text-xs font-mono uppercase"
+                      onChange={(e) =>
+                        setCustomReferName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase())
+                      }
+                      className={`${INPUT_CLS} font-mono uppercase`}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">City *</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-city" className={LABEL_CLS}>
+                      City <span className="text-[#c53b2c]">*</span>
+                    </label>
+                    <input
+                      id="partner-city"
                       type="text"
-                      placeholder="e.g. Mumbai"
+                      placeholder="e.g. New Delhi, Mumbai"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                       required
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">State *</label>
+                  <div>
+                    <label htmlFor="partner-state" className={LABEL_CLS}>
+                      State <span className="text-[#c53b2c]">*</span>
+                    </label>
                     <select
+                      id="partner-state"
                       value={state}
                       onChange={(e) => setState(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      className={INPUT_CLS}
                       required
                     >
                       <option value="">Select State</option>
                       {INDIAN_STATES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -499,106 +622,135 @@ export default function ReferPartnerPage() {
 
               {/* Payout Bank & UPI Details */}
               <div className="space-y-4 pt-2">
-                <div className="border-b border-slate-100 pb-2">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-teal-600" />
-                    Facilitation &amp; Reimbursement Bank Details (Statutory Allowances)
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Statutory conveyance, verified logistical expenses, and institutional coordination allowances will be disbursed directly to this account by Mediyaz ART Clinic.
+                <div className="border-b border-[#1d3840]/12 pb-2.5">
+                  <h2 className="font-editorial text-xl font-semibold text-[#162d34] flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+                    <span>Facilitation &amp; Reimbursement Bank Details</span>
+                  </h2>
+                  <p className="text-xs text-[#536c72] mt-1 leading-relaxed">
+                    Statutory conveyance, verified logistical expenses, and institutional coordination allowances are disbursed directly to this account by Mediyaz ART Bank.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Account Holder Name</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-acc-holder" className={LABEL_CLS}>
+                      Account Holder Name
+                    </label>
+                    <input
+                      id="partner-acc-holder"
                       type="text"
                       placeholder="Name as per bank records"
                       value={accountHolderName}
                       onChange={(e) => setAccountHolderName(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Bank Name</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-bank-name" className={LABEL_CLS}>
+                      Bank Name
+                    </label>
+                    <input
+                      id="partner-bank-name"
                       type="text"
                       placeholder="e.g. HDFC Bank, SBI, ICICI"
                       value={bankName}
                       onChange={(e) => setBankName(e.target.value)}
-                      className="rounded-xl h-10 text-xs"
+                      className={INPUT_CLS}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Account Number</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-acc-number" className={LABEL_CLS}>
+                      Account Number
+                    </label>
+                    <input
+                      id="partner-acc-number"
                       type="text"
-                      placeholder="Account Number"
+                      placeholder="Account number"
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
-                      className="rounded-xl h-10 text-xs font-mono"
+                      className={`${INPUT_CLS} font-mono tabular-nums`}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">IFSC Code</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-ifsc" className={LABEL_CLS}>
+                      IFSC Code
+                    </label>
+                    <input
+                      id="partner-ifsc"
                       type="text"
                       placeholder="e.g. HDFC0001234"
                       value={ifscCode}
                       onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-                      className="rounded-xl h-10 text-xs font-mono uppercase"
+                      className={`${INPUT_CLS} font-mono uppercase`}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">UPI ID (Optional)</label>
-                    <Input
+                  <div>
+                    <label htmlFor="partner-upi" className={LABEL_CLS}>
+                      UPI ID (Optional)
+                    </label>
+                    <input
+                      id="partner-upi"
                       type="text"
-                      placeholder="e.g. mobile@upi"
+                      placeholder="e.g. name@upi"
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
-                      className="rounded-xl h-10 text-xs font-mono"
+                      className={`${INPUT_CLS} font-mono`}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Submit Button */}
-              <div className="pt-4 border-t border-slate-100">
-                <Button
+              <div className="pt-4 border-t border-[#1d3840]/12">
+                <button
                   type="submit"
                   disabled={signupLoading}
-                  className="w-full rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs h-11 flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-teal-600/20"
+                  className="focus-ring w-full min-h-[48px] rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] disabled:opacity-60 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {signupLoading ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Registering Partner...
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Registering Partner…</span>
                     </>
                   ) : (
                     <>
-                      Complete Registration &amp; Get Refer Name &rarr;
+                      <span>Complete Registration &amp; Get Refer Name</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </>
                   )}
-                </Button>
+                </button>
               </div>
-
             </form>
           )}
-
         </div>
 
         {/* Footer Support Info */}
-        <div className="text-center text-xs text-slate-400 space-y-1">
-          <p>Mediyaz ART Fertility Bank • Indian ART (Regulation) Act 2021 Clinical Compliance</p>
-          <p>For referral queries or account support, contact our clinic partner desk at <span className="font-semibold text-slate-600">partners@mediyaz.org</span></p>
+        <div className="text-center text-xs text-[#536c72] space-y-1">
+          <p>Mediyaz ART Bank &middot; Assisted Reproductive Technology (Regulation) Act, 2021</p>
+          <p>
+            For referral queries or account support, email{" "}
+            <a
+              href="mailto:info@mediyazartbank.com"
+              className="font-semibold text-[#1d3840] hover:text-[#c53b2c] underline underline-offset-2"
+            >
+              info@mediyazartbank.com
+            </a>{" "}
+            or call{" "}
+            <a
+              href="tel:+919667780807"
+              className="font-semibold text-[#1d3840] hover:text-[#c53b2c] underline underline-offset-2 tabular-nums"
+            >
+              +91 96677 80807
+            </a>
+            .
+          </p>
         </div>
-
       </div>
     </div>
   );

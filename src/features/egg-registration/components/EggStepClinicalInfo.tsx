@@ -24,17 +24,17 @@ export function EggStepClinicalInfo({
   return (
     <div className="space-y-6 animate-in fade-in">
       <div className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-          <ClipboardList className="w-4 h-4 text-[#285b63]" />
-          <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
-            1. Obstetric History
+        <div className="flex items-center gap-2.5 border-b border-[#1d3840]/12 pb-2.5">
+          <ClipboardList className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+          <h4 className="font-editorial text-lg font-semibold text-[#162d34]">
+            Obstetric History
           </h4>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Number of deliveries <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Number of deliveries <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="numberOfDeliveries"
@@ -54,13 +54,13 @@ export function EggStepClinicalInfo({
               <option value="5+">5+</option>
             </select>
             {errors.numberOfDeliveries && (
-              <p className="text-[11px] text-rose-500">{errors.numberOfDeliveries}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.numberOfDeliveries}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Number of abortions <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Number of abortions <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="numberOfAbortions"
@@ -78,13 +78,13 @@ export function EggStepClinicalInfo({
               <option value="3+">3+</option>
             </select>
             {errors.numberOfAbortions && (
-              <p className="text-[11px] text-rose-500">{errors.numberOfAbortions}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.numberOfAbortions}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Other points of note <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Other points of note <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="otherPointsOfNote"
@@ -102,24 +102,24 @@ export function EggStepClinicalInfo({
               <option value="Other">Other</option>
             </select>
             {errors.otherPointsOfNote && (
-              <p className="text-[11px] text-rose-500">{errors.otherPointsOfNote}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.otherPointsOfNote}</p>
             )}
           </div>
         </div>
       </div>
 
       <div className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-          <HeartPulse className="w-4 h-4 text-[#285b63]" />
-          <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
-            2. Medical &amp; Clinical History
+        <div className="flex items-center gap-2.5 border-b border-[#1d3840]/12 pb-2.5">
+          <HeartPulse className="w-4 h-4 text-[#285b63]" aria-hidden="true" />
+          <h4 className="font-editorial text-lg font-semibold text-[#162d34]">
+            Medical &amp; Clinical History
           </h4>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Menstrual history <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Menstrual history <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="menstrualCycleDetails"
@@ -137,13 +137,13 @@ export function EggStepClinicalInfo({
               <option value="No">No</option>
             </select>
             {errors.menstrualCycleDetails && (
-              <p className="text-[11px] text-rose-500">{errors.menstrualCycleDetails}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.menstrualCycleDetails}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              History of use of contraceptives <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              History of use of contraceptives <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="contraceptiveHistory"
@@ -161,13 +161,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes</option>
             </select>
             {errors.contraceptiveHistory && (
-              <p className="text-[11px] text-rose-500">{errors.contraceptiveHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.contraceptiveHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Medical history <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Medical history <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="medicalHistory"
@@ -183,13 +183,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes (Has medical conditions)</option>
             </select>
             {errors.medicalHistory && (
-              <p className="text-[11px] text-rose-500">{errors.medicalHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.medicalHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Family history from the medical point of view <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Family history from the medical point of view <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="familyMedicalHistory"
@@ -205,13 +205,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes (Has family medical conditions)</option>
             </select>
             {errors.familyMedicalHistory && (
-              <p className="text-[11px] text-rose-500">{errors.familyMedicalHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.familyMedicalHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              History of any abnormality in a child of the donor <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              History of any abnormality in a child of the donor <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="childAbnormalityHistory"
@@ -230,13 +230,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes</option>
             </select>
             {errors.childAbnormalityHistory && (
-              <p className="text-[11px] text-rose-500">{errors.childAbnormalityHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.childAbnormalityHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              History of blood transfusion <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              History of blood transfusion <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="bloodTransfusionHistory"
@@ -252,13 +252,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes</option>
             </select>
             {errors.bloodTransfusionHistory && (
-              <p className="text-[11px] text-rose-500">{errors.bloodTransfusionHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.bloodTransfusionHistory}</p>
             )}
           </div>
 
           <div className="space-y-1 md:col-span-2">
-            <label className="text-xs font-semibold text-slate-700">
-              History of substance abuse <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              History of substance abuse <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="substanceAbuseHistory"
@@ -274,13 +274,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes</option>
             </select>
             {errors.substanceAbuseHistory && (
-              <p className="text-[11px] text-rose-500">{errors.substanceAbuseHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.substanceAbuseHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Age of Youngest Living Child (Years) <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Age of Youngest Living Child (Years) <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="pregnancyHistory"
@@ -300,13 +300,13 @@ export function EggStepClinicalInfo({
               <option value="8+ years">8+ years</option>
             </select>
             {errors.pregnancyHistory && (
-              <p className="text-[11px] text-rose-500">{errors.pregnancyHistory}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.pregnancyHistory}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Have you ever donated eggs before? <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Have you ever donated eggs before? <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="previousEggDonation"
@@ -322,13 +322,13 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes (Have donated eggs previously)</option>
             </select>
             {errors.previousEggDonation && (
-              <p className="text-[11px] text-rose-500">{errors.previousEggDonation}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.previousEggDonation}</p>
             )}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Diabetes <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Diabetes <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="diabetes"
@@ -343,12 +343,12 @@ export function EggStepClinicalInfo({
               <option value="No">No</option>
               <option value="Yes">Yes</option>
             </select>
-            {errors.diabetes && <p className="text-[11px] text-rose-500">{errors.diabetes}</p>}
+            {errors.diabetes && <p className="text-[11px] text-[#c53b2c]">{errors.diabetes}</p>}
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              Hypertension <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Hypertension <span className="text-[#c53b2c]">*</span>
             </label>
             <select
               data-field="hypertension"
@@ -364,7 +364,7 @@ export function EggStepClinicalInfo({
               <option value="Yes">Yes</option>
             </select>
             {errors.hypertension && (
-              <p className="text-[11px] text-rose-500">{errors.hypertension}</p>
+              <p className="text-[11px] text-[#c53b2c]">{errors.hypertension}</p>
             )}
           </div>
         </div>

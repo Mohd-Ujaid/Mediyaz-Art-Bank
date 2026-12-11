@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     "localhost:3001",
     "localhost:3002",
     "127.0.0.1",
+    "192.168.1.8"
   ],
 
   images: {

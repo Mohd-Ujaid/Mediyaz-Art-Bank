@@ -57,25 +57,26 @@ export function SpermStepPersonalInfo({
     <div className="space-y-6 animate-in fade-in">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Full Name (as on Aadhaar) <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Full Name (as on Aadhaar) <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="fullName"
             placeholder="Enter full legal name"
             value={personalInfo.fullName}
             onChange={(e) => {
-              updatePersonalInfo({ fullName: e.target.value });
+              const cleaned = e.target.value.replace(/[^a-zA-Z\s.'-]/g, "");
+              updatePersonalInfo({ fullName: cleaned });
               clearError("fullName");
             }}
-            className={errors.fullName ? "border-rose-500" : ""}
+            className={errors.fullName ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.fullName && <p className="text-[11px] text-rose-500">{errors.fullName}</p>}
+          {errors.fullName && <p className="text-[11px] text-[#c53b2c]">{errors.fullName}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Date of Birth <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Date of Birth <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="dateOfBirth"
@@ -88,15 +89,15 @@ export function SpermStepPersonalInfo({
               clearError("dateOfBirth");
               clearError("age");
             }}
-            className={errors.dateOfBirth ? "border-rose-500" : ""}
+            className={errors.dateOfBirth ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.dateOfBirth && <p className="text-[11px] text-rose-500">{errors.dateOfBirth}</p>}
+          {errors.dateOfBirth && <p className="text-[11px] text-[#c53b2c]">{errors.dateOfBirth}</p>}
         </div>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-slate-700">
-              Age (Years) <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Age (Years) <span className="text-[#c53b2c]">*</span>
             </label>
             {personalInfo.dateOfBirth &&
               (() => {
@@ -106,7 +107,7 @@ export function SpermStepPersonalInfo({
                 return (
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      isValid ? "bg-teal-50 text-teal-700 border border-teal-200" : "bg-rose-50 text-rose-700 border border-rose-200"
+                      isValid ? "bg-teal-50 text-teal-700 border border-teal-200" : "bg-[#c53b2c]/8 text-[#c53b2c] border border-[#c53b2c]/30"
                     }`}
                   >
                     {isValid ? "Eligible (21-55)" : "Ineligible (21-55 only)"}
@@ -123,18 +124,18 @@ export function SpermStepPersonalInfo({
               const calculatedAge = calculateAge(personalInfo.dateOfBirth);
               return calculatedAge !== null ? `${calculatedAge} Years` : "";
             })()}
-            className="bg-slate-50 font-semibold text-slate-800 cursor-not-allowed"
+            className="bg-[#faf7f0] font-semibold text-[#162d34] cursor-not-allowed"
           />
-          {errors.age && <p className="text-[11px] text-rose-500">{errors.age}</p>}
+          {errors.age && <p className="text-[11px] text-[#c53b2c]">{errors.age}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Blood Group <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Blood Group <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="bloodGroup"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.bloodGroup ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.bloodGroup ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.bloodGroup}
             onChange={(e) => {
               updatePersonalInfo({ bloodGroup: e.target.value });
@@ -148,16 +149,16 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.bloodGroup && <p className="text-[11px] text-rose-500">{errors.bloodGroup}</p>}
+          {errors.bloodGroup && <p className="text-[11px] text-[#c53b2c]">{errors.bloodGroup}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Marital Status <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Marital Status <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="maritalStatus"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.maritalStatus ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.maritalStatus ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.maritalStatus}
             onChange={(e) => {
               updatePersonalInfo({ maritalStatus: e.target.value });
@@ -171,12 +172,12 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.maritalStatus && <p className="text-[11px] text-rose-500">{errors.maritalStatus}</p>}
+          {errors.maritalStatus && <p className="text-[11px] text-[#c53b2c]">{errors.maritalStatus}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Education / Qualification <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Education / Qualification <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="education"
@@ -186,35 +187,36 @@ export function SpermStepPersonalInfo({
               updatePersonalInfo({ education: e.target.value });
               clearError("education");
             }}
-            className={errors.education ? "border-rose-500" : ""}
+            className={errors.education ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.education && <p className="text-[11px] text-rose-500">{errors.education}</p>}
+          {errors.education && <p className="text-[11px] text-[#c53b2c]">{errors.education}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Occupation / Profession <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Occupation / Profession <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="occupation"
             placeholder="e.g. Software Engineer, Teacher, Accountant"
             value={personalInfo.occupation || ""}
             onChange={(e) => {
-              updatePersonalInfo({ occupation: e.target.value });
+              const cleaned = e.target.value.replace(/[^a-zA-Z\s.,/&()-]/g, "");
+              updatePersonalInfo({ occupation: cleaned });
               clearError("occupation");
             }}
-            className={errors.occupation ? "border-rose-500" : ""}
+            className={errors.occupation ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.occupation && <p className="text-[11px] text-rose-500">{errors.occupation}</p>}
+          {errors.occupation && <p className="text-[11px] text-[#c53b2c]">{errors.occupation}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Height (Feet) <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Height (Feet) <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="height"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.height ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.height ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.height || ""}
             onChange={(e) => {
               updatePersonalInfo({ height: e.target.value });
@@ -228,16 +230,16 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.height && <p className="text-[11px] text-rose-500">{errors.height}</p>}
+          {errors.height && <p className="text-[11px] text-[#c53b2c]">{errors.height}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Weight (kg) <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Weight (kg) <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="weight"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.weight ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.weight ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.weight || ""}
             onChange={(e) => {
               updatePersonalInfo({ weight: e.target.value });
@@ -251,16 +253,16 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.weight && <p className="text-[11px] text-rose-500">{errors.weight}</p>}
+          {errors.weight && <p className="text-[11px] text-[#c53b2c]">{errors.weight}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Skin Colour / Complexion <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Skin Colour / Complexion <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="complexion"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.complexion ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.complexion ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.complexion || ""}
             onChange={(e) => {
               updatePersonalInfo({ complexion: e.target.value });
@@ -274,16 +276,16 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.complexion && <p className="text-[11px] text-rose-500">{errors.complexion}</p>}
+          {errors.complexion && <p className="text-[11px] text-[#c53b2c]">{errors.complexion}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Hair Color <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Hair Color <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="hairColor"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.hairColor ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.hairColor ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.hairColor || ""}
             onChange={(e) => {
               updatePersonalInfo({ hairColor: e.target.value });
@@ -297,16 +299,16 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.hairColor && <p className="text-[11px] text-rose-500">{errors.hairColor}</p>}
+          {errors.hairColor && <p className="text-[11px] text-[#c53b2c]">{errors.hairColor}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Eye Color <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Eye Color <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="eyeColor"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.eyeColor ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.eyeColor ? "border-[#c53b2c]/30" : "border-input"}`}
             value={personalInfo.eyeColor || ""}
             onChange={(e) => {
               updatePersonalInfo({ eyeColor: e.target.value });
@@ -320,17 +322,17 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.eyeColor && <p className="text-[11px] text-rose-500">{errors.eyeColor}</p>}
+          {errors.eyeColor && <p className="text-[11px] text-[#c53b2c]">{errors.eyeColor}</p>}
         </div>
       </div>
 
-      <hr className="border-gray-200" />
-      <h4 className="text-sm font-bold text-slate-800">Contact &amp; Address Details</h4>
+      <hr className="border-[#1d3840]/15" />
+      <h4 className="text-sm font-bold text-[#162d34]">Contact &amp; Address Details</h4>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1 md:col-span-2">
-          <label className="text-xs font-semibold text-slate-700">
-            Current Address <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Current Address <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="currentAddress"
@@ -340,18 +342,18 @@ export function SpermStepPersonalInfo({
               updateContactInfo({ currentAddress: e.target.value });
               clearError("currentAddress");
             }}
-            className={errors.currentAddress ? "border-rose-500" : ""}
+            className={errors.currentAddress ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.currentAddress && <p className="text-[11px] text-rose-500">{errors.currentAddress}</p>}
+          {errors.currentAddress && <p className="text-[11px] text-[#c53b2c]">{errors.currentAddress}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            State <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            State <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="state"
-            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.state ? "border-rose-500" : "border-input"}`}
+            className={`w-full h-9 rounded-md border bg-background px-3 text-xs ${errors.state ? "border-[#c53b2c]/30" : "border-input"}`}
             value={contactInfo.state}
             onChange={(e) => {
               updateContactInfo({ state: e.target.value });
@@ -365,29 +367,30 @@ export function SpermStepPersonalInfo({
               </option>
             ))}
           </select>
-          {errors.state && <p className="text-[11px] text-rose-500">{errors.state}</p>}
+          {errors.state && <p className="text-[11px] text-[#c53b2c]">{errors.state}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            City / District <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            City / District <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="city"
             placeholder="City / District"
             value={contactInfo.city}
             onChange={(e) => {
-              updateContactInfo({ city: e.target.value, district: e.target.value });
+              const cleaned = e.target.value.replace(/[^a-zA-Z\s.-]/g, "");
+              updateContactInfo({ city: cleaned, district: cleaned });
               clearError("city");
             }}
-            className={errors.city ? "border-rose-500" : ""}
+            className={errors.city ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.city && <p className="text-[11px] text-rose-500">{errors.city}</p>}
+          {errors.city && <p className="text-[11px] text-[#c53b2c]">{errors.city}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Pincode <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Pincode <span className="text-[#c53b2c]">*</span>
           </label>
           <Input
             data-field="pincode"
@@ -398,27 +401,27 @@ export function SpermStepPersonalInfo({
               updateContactInfo({ pincode: e.target.value.replace(/\D/g, "") });
               clearError("pincode");
             }}
-            className={errors.pincode ? "border-rose-500" : ""}
+            className={errors.pincode ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.pincode && <p className="text-[11px] text-rose-500">{errors.pincode}</p>}
+          {errors.pincode && <p className="text-[11px] text-[#c53b2c]">{errors.pincode}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+          <label className="text-xs font-semibold text-[#41595f] flex items-center gap-1.5">
             <span>Mobile Number (Verified)</span>
-            <span className="text-rose-500">*</span>
+            <span className="text-[#c53b2c]">*</span>
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 inline" />
           </label>
           <Input
             value={contactInfo.mobileNumber || phoneInput}
             disabled
-            className="bg-slate-50 font-mono text-slate-700 cursor-not-allowed text-xs h-9 border-slate-300"
+            className="bg-[#faf7f0] font-mono text-[#41595f] cursor-not-allowed text-xs h-9 border-[#1d3840]/15"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Email Address <span className="text-slate-400 font-normal">(Optional)</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Email Address <span className="text-[#536c72] font-normal">(Optional)</span>
           </label>
           <Input
             data-field="emailAddress"
@@ -430,49 +433,57 @@ export function SpermStepPersonalInfo({
               setEmailInput(e.target.value);
               if (errors.emailAddress) clearError("emailAddress");
             }}
-            className={errors.emailAddress ? "border-rose-500" : ""}
+            className={errors.emailAddress ? "border-[#c53b2c]/30" : ""}
           />
-          {errors.emailAddress && <p className="text-[11px] text-rose-500">{errors.emailAddress}</p>}
+          {errors.emailAddress && <p className="text-[11px] text-[#c53b2c]">{errors.emailAddress}</p>}
         </div>
       </div>
 
-      <hr className="border-gray-200" />
+      <hr className="border-[#1d3840]/15" />
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-bold text-slate-800">Emergency Contact Person</h4>
-          <p className="text-[11px] text-slate-500">Optional — only used for urgent clinical notifications if needed.</p>
+          <h4 className="text-sm font-bold text-[#162d34]">Emergency Contact Person</h4>
+          <p className="text-[11px] text-[#536c72]">Optional — only used for urgent clinical notifications if needed.</p>
         </div>
-        <span className="text-[10px] font-semibold uppercase text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+        <span className="text-[10px] font-semibold uppercase text-[#536c72] bg-[#edf5f2] px-2 py-0.5 rounded">
           Optional
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Contact Person Name <span className="text-slate-400 font-normal">(Optional)</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Contact Person Name <span className="text-[#536c72] font-normal">(Optional)</span>
           </label>
           <Input
             placeholder="Name of relative / kin"
             value={emergencyContact.contactPersonName || ""}
-            onChange={(e) => updateEmergencyContact({ contactPersonName: e.target.value })}
+            onChange={(e) =>
+              updateEmergencyContact({
+                contactPersonName: e.target.value.replace(/[^a-zA-Z\s.'-]/g, ""),
+              })
+            }
           />
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Relationship <span className="text-slate-400 font-normal">(Optional)</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Relationship <span className="text-[#536c72] font-normal">(Optional)</span>
           </label>
           <Input
             placeholder="e.g. Spouse, Father, Brother"
             value={emergencyContact.relationship || ""}
-            onChange={(e) => updateEmergencyContact({ relationship: e.target.value })}
+            onChange={(e) =>
+              updateEmergencyContact({
+                relationship: e.target.value.replace(/[^a-zA-Z\s.'-]/g, ""),
+              })
+            }
           />
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Emergency Phone Number <span className="text-slate-400 font-normal">(Optional)</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Emergency Phone Number <span className="text-[#536c72] font-normal">(Optional)</span>
           </label>
           <Input
             placeholder="10-digit phone number"
@@ -483,16 +494,16 @@ export function SpermStepPersonalInfo({
         </div>
       </div>
 
-      <hr className="border-gray-200" />
+      <hr className="border-[#1d3840]/15" />
       <div>
-        <h4 className="text-sm font-bold text-slate-800">Where did you hear from us?</h4>
-        <p className="text-[11px] text-slate-500">Please let us know how you discovered Mediyaz ART Bank.</p>
+        <h4 className="text-sm font-bold text-[#162d34]">Where did you hear from us?</h4>
+        <p className="text-[11px] text-[#536c72]">Please let us know how you discovered Mediyaz ART Bank.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">
-            Where did you hear from us? <span className="text-rose-500">*</span>
+          <label className="text-xs font-semibold text-[#41595f]">
+            Where did you hear from us? <span className="text-[#c53b2c]">*</span>
           </label>
           <select
             data-field="sourceReferralType"
@@ -518,29 +529,29 @@ export function SpermStepPersonalInfo({
 
         {referral.sourceReferralType === "Our Staff" && (
           <div className="space-y-1 animate-in fade-in">
-            <label className="text-xs font-semibold text-slate-700">
-              Staff Name <span className="text-rose-500">*</span>
+            <label className="text-xs font-semibold text-[#41595f]">
+              Staff Name <span className="text-[#c53b2c]">*</span>
             </label>
             <Input
               data-field="staffName"
               placeholder="Enter Staff Name"
               value={referral.referrerName || ""}
               onChange={(e) => {
-                const val = e.target.value;
+                const val = e.target.value.replace(/[^a-zA-Z\s.'-]/g, "");
                 updateReferral({ referrerName: val, patientOrDonorId: val });
                 if (val.trim()) clearError("staffName");
               }}
-              className={`text-xs font-medium ${errors.staffName ? "border-rose-500" : ""}`}
+              className={`text-xs font-medium ${errors.staffName ? "border-[#c53b2c]/30" : ""}`}
             />
-            {errors.staffName && <p className="text-[11px] text-rose-500">{errors.staffName}</p>}
+            {errors.staffName && <p className="text-[11px] text-[#c53b2c]">{errors.staffName}</p>}
           </div>
         )}
 
         {referral.sourceReferralType === "Refer" && (
           <>
             <div className="space-y-1 animate-in fade-in">
-              <label className="text-xs font-semibold text-slate-700">
-                Refer Name <span className="text-rose-500">*</span>
+              <label className="text-xs font-semibold text-[#41595f]">
+                Refer Name <span className="text-[#c53b2c]">*</span>
               </label>
               <Input
                 data-field="referId"
@@ -552,14 +563,14 @@ export function SpermStepPersonalInfo({
                   setAgentCode(val);
                   if (val.trim()) clearError("referId");
                 }}
-                className={`text-xs font-medium ${errors.referId ? "border-rose-500" : ""}`}
+                className={`text-xs font-medium ${errors.referId ? "border-[#c53b2c]/30" : ""}`}
               />
-              {errors.referId && <p className="text-[11px] text-rose-500">{errors.referId}</p>}
+              {errors.referId && <p className="text-[11px] text-[#c53b2c]">{errors.referId}</p>}
             </div>
 
             <div className="space-y-1 animate-in fade-in">
-              <label className="text-xs font-semibold text-slate-700">
-                Refer Mobile Number <span className="text-rose-500">*</span>
+              <label className="text-xs font-semibold text-[#41595f]">
+                Refer Mobile Number <span className="text-[#c53b2c]">*</span>
               </label>
               <Input
                 data-field="referMobile"
@@ -572,9 +583,9 @@ export function SpermStepPersonalInfo({
                   updateReferral({ mobileNumber: val });
                   if (val.length === 10) clearError("referMobile");
                 }}
-                className={`text-xs font-medium font-mono ${errors.referMobile ? "border-rose-500" : ""}`}
+                className={`text-xs font-medium font-mono ${errors.referMobile ? "border-[#c53b2c]/30" : ""}`}
               />
-              {errors.referMobile && <p className="text-[11px] text-rose-500">{errors.referMobile}</p>}
+              {errors.referMobile && <p className="text-[11px] text-[#c53b2c]">{errors.referMobile}</p>}
             </div>
           </>
         )}

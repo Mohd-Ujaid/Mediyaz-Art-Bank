@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Playfair_Display, DM_Sans } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Toaster } from "sonner";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { LayoutChrome } from "@/components/LayoutChrome";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,6 +19,21 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   display: "swap",
   preload: false,
+});
+
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -130,7 +147,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased scroll-smooth`}
+      className={`${geistSans.variable} ${geistMono.variable} ${dmSans.variable} ${playfair.variable} h-full antialiased scroll-smooth`}
     >
       <head>
         <script
@@ -138,18 +155,23 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchema) }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-white text-[#222]">
+      <body className="min-h-full flex flex-col bg-white font-body text-[#162d34]">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-[#285b63] focus:px-5 focus:py-2.5 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg focus:outline-none"
         >
           Skip to main content
         </a>
-        <Navbar />
+        <LayoutChrome>
+          <Navbar />
+        </LayoutChrome>
         <main id="main-content" tabIndex={-1} className="flex-1 w-full outline-none">
           {children}
         </main>
-        <Footer />
+        <LayoutChrome>
+          <Footer />
+        </LayoutChrome>
+        <Toaster position="top-right" richColors closeButton />
         <Analytics />
         <SpeedInsights />
       </body>

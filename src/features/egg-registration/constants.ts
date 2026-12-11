@@ -28,7 +28,8 @@ export const EGG_DOCUMENTS = [
   { key: "aadhaarFront", label: "Aadhaar Card (Front)", required: true, folder: "documents", cropMode: "document" as const },
   { key: "aadhaarBack", label: "Aadhaar Card (Back)", required: true, folder: "documents", cropMode: "document" as const },
   { key: "signature", label: "Donor Digital Signature", required: true, folder: "documents", cropMode: "signature" as const },
-  { key: "husbandAadhaar", label: "Husband's Aadhaar Card (Optional)", required: false, folder: "documents", cropMode: "document" as const },
+  { key: "husbandAadhaar", label: "Husband's Aadhaar Card (Front) (Optional)", required: false, folder: "documents", cropMode: "document" as const },
+  { key: "husbandAadhaarBack", label: "Husband's Aadhaar Card (Back) (Optional)", required: false, folder: "documents", cropMode: "document" as const },
   { key: "husbandPan", label: "Husband's PAN Card (Optional)", required: false, folder: "documents", cropMode: "document" as const },
 ] as const;
 
@@ -54,6 +55,6 @@ export function calculateAge(dobString?: string): number | null {
 }
 
 export const selectFieldClass = (hasError?: boolean, extraClass = "") =>
-  `w-full h-11 rounded-lg border bg-white pl-4 pr-10 text-sm text-[#444] transition-all focus:outline-none focus:border-[#285b63] focus:ring-1 focus:ring-[#285b63] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 ${
-    hasError ? "border-rose-500 ring-1 ring-rose-500" : "border-gray-300"
+  `w-full min-h-[44px] rounded-xl border bg-[#faf7f0]/45 pl-3.5 pr-10 text-sm text-[#162d34] transition-colors focus:outline-none focus:bg-white focus:border-[#285b63] focus:ring-2 focus:ring-[#285b63]/20 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 ${
+    hasError ? "border-[#c53b2c] ring-1 ring-[#c53b2c]" : "border-[#1d3840]/18"
   } ${extraClass}`.trim();

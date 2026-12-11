@@ -7,6 +7,11 @@ import type {
   SpermReferral,
 } from "../validations/sperm-registration.schema";
 
+const NAME_REGEX = /^[a-zA-Z][a-zA-Z\s.'-]{1,79}$/;
+const OCCUPATION_REGEX = /^[a-zA-Z][a-zA-Z\s.,/&()-]{1,79}$/;
+const CITY_REGEX = /^[a-zA-Z][a-zA-Z\s.-]{1,59}$/;
+const PINCODE_REGEX = /^[1-9]\d{5}$/;
+
 export function validateSpermStep1(
   personalInfo: SpermPersonalInfo,
   contactInfo: SpermContactInfo,
@@ -14,30 +19,68 @@ export function validateSpermStep1(
   agentCode: string | null
 ): Record<string, string> {
   const errs: Record<string, string> = {};
-  if (!personalInfo.fullName?.trim()) errs.fullName = "Full name is required";
+  const fullName = personalInfo.fullName?.trim() || "";
+  if (!fullName) {
+    errs.fullName = "Full name is required";
+  } else if (!NAME_REGEX.test(fullName)) {
+    errs.fullName = "Enter a valid full name (letters only, minimum 2 characters)";
+  }
+
   if (!personalInfo.dateOfBirth) errs.dateOfBirth = "Date of birth is required";
   if (!personalInfo.bloodGroup) errs.bloodGroup = "Blood group is required";
   if (!personalInfo.maritalStatus) errs.maritalStatus = "Marital status is required";
-  if (!personalInfo.education?.trim()) errs.education = "Education qualification is required";
-  if (!personalInfo.occupation?.trim()) errs.occupation = "Occupation is required";
+
+  const education = personalInfo.education?.trim() || "";
+  if (!education) {
+    errs.education = "Education qualification is required";
+  } else if (education.length < 2 || !/[a-zA-Z]/.test(education)) {
+    errs.education = "Enter a valid education qualification (e.g. Graduate, B.Tech)";
+  }
+
+  const occupation = personalInfo.occupation?.trim() || "";
+  if (!occupation) {
+    errs.occupation = "Occupation is required";
+  } else if (!OCCUPATION_REGEX.test(occupation)) {
+    errs.occupation = "Enter a valid occupation (letters only, no digits)";
+  }
+
   if (!personalInfo.height?.trim()) errs.height = "Height is required";
   if (!personalInfo.weight?.trim()) errs.weight = "Weight is required";
   if (!personalInfo.complexion?.trim()) errs.complexion = "Skin colour / complexion is required";
   if (!personalInfo.hairColor?.trim()) errs.hairColor = "Hair color is required";
   if (!personalInfo.eyeColor?.trim()) errs.eyeColor = "Eye color is required";
 
-  if (!contactInfo.currentAddress?.trim()) errs.currentAddress = "Current address is required";
+  const currAddr = contactInfo.currentAddress?.trim() || "";
+  if (!currAddr) {
+    errs.currentAddress = "Current address is required";
+  } else if (currAddr.length < 5 || !/[a-zA-Z]/.test(currAddr)) {
+    errs.currentAddress = "Enter a complete current address (minimum 5 characters)";
+  }
+
   if (!contactInfo.state?.trim()) errs.state = "State is required";
-  if (!contactInfo.city?.trim()) errs.city = "City is required";
-  if (!contactInfo.pincode || contactInfo.pincode.length < 6) errs.pincode = "Valid 6-digit pincode is required";
+
+  const city = contactInfo.city?.trim() || "";
+  if (!city) {
+    errs.city = "City is required";
+  } else if (!CITY_REGEX.test(city)) {
+    errs.city = "Enter a valid city / district name (letters only)";
+  }
+
+  const pincode = contactInfo.pincode?.trim() || "";
+  if (!pincode || !PINCODE_REGEX.test(pincode)) {
+    errs.pincode = "Valid 6-digit Indian pincode is required";
+  }
 
   if (contactInfo.emailAddress?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactInfo.emailAddress.trim())) {
     errs.emailAddress = "Please enter a valid email address";
   }
 
   if (referral.sourceReferralType === "Our Staff") {
-    if (!(referral.referrerName || "").trim()) {
+    const staffName = (referral.referrerName || "").trim();
+    if (!staffName) {
       errs.staffName = "Staff member name is required";
+    } else if (!NAME_REGEX.test(staffName)) {
+      errs.staffName = "Enter a valid staff name (letters only)";
     }
   } else if (referral.sourceReferralType === "Refer") {
     const refId = (referral.referrerName || referral.patientOrDonorId || agentCode || "").trim();

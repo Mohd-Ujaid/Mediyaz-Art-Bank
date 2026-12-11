@@ -3,21 +3,19 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { 
-  Star, 
-  Quote, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Heart, 
-  Building2, 
-  Users, 
-  ArrowRight,
-  Filter
-} from "lucide-react";
+import { Star, ShieldCheck, CheckCircle2, ArrowRight } from "lucide-react";
+import {
+  EditorialHero,
+  MobileStickyCta,
+  SubtleReveal,
+} from "@/components/editorial/EditorialPrimitives";
+
+type TestimonialCategory = "parents" | "clinics" | "donors";
+type TestimonialFilter = "all" | TestimonialCategory;
 
 interface Testimonial {
   id: string;
-  category: "parents" | "clinics" | "donors";
+  category: TestimonialCategory;
   categoryLabel: string;
   quote: string;
   author: string;
@@ -116,245 +114,300 @@ const TESTIMONIALS: Testimonial[] = [
   },
 ];
 
+const FILTER_TABS: { key: TestimonialFilter; label: string }[] = [
+  { key: "all", label: "All Testimonials" },
+  { key: "parents", label: "Intending Parents" },
+  { key: "clinics", label: "Fertility Clinics & Doctors" },
+  { key: "donors", label: "Altruistic Donors" },
+];
+
 export default function TestimonialsPage() {
-  const [activeTab, setActiveTab] = useState<"all" | "parents" | "clinics" | "donors">("all");
+  const [activeTab, setActiveTab] = useState<TestimonialFilter>("all");
 
   const filtered = TESTIMONIALS.filter(
     (t) => activeTab === "all" || t.category === activeTab
   );
 
   return (
-    <main className="w-full overflow-hidden bg-white text-[#414141]">
+    <div className="font-body w-full bg-white text-[#162d34] pb-20 lg:pb-0">
+
       {/* ================= HERO SECTION ================= */}
-      <section className="relative w-full overflow-hidden">
-        <div className="absolute inset-0 z-0">
-          <Image
-            src="/img/home.jpg"
-            alt="Mediyaz ART Bank Testimonials"
-            fill
-            priority
-            className="object-cover object-center"
-            sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/85 to-white/70" />
-        </div>
-
-        <div className="relative z-1 mx-auto w-full max-w-[1440px] px-6 pt-8 pb-14 sm:px-8 sm:pt-12 sm:pb-16 md:px-10 md:pt-16 md:pb-20 lg:px-16">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#fff2f0] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#ff7468]">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Verified Experiences
-            </span>
-            <h1 className="mt-4 font-serif text-4xl sm:text-5xl lg:text-6xl font-normal leading-tight text-[#1d3840]">
-              Stories of Hope, Trust &amp; Clinical Excellence
-            </h1>
-            <p className="mt-6 text-base sm:text-lg leading-relaxed text-[#555]">
-              Discover how intended parents, leading ART reproductive clinics, and altruistic donors experience compassionate care, statutory protection, and scientific rigor with Mediyaz ART Bank.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-6 text-xs sm:text-sm font-medium text-slate-700">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <span>100% Verified Clinical Reviews</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#ff7468]" />
-                <span>Confidential &amp; Anonymity Protected</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <EditorialHero
+        title="Stories of Hope, Trust & Clinical Excellence"
+        subtitle="Discover how intended parents, leading ART reproductive clinics, and altruistic donors experience compassionate care, statutory protection, and scientific rigor with Mediyaz ART Bank."
+        badgeText="Verified Experiences • Confidential & Anonymity Protected"
+        imageSrc="/img/home.jpg"
+        imageAlt="Mediyaz ART Bank Testimonials"
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Testimonials" }]}
+        anchors={[
+          { label: "Verified Reviews", href: "#reviews" },
+          { label: "Laboratory Assurance", href: "#assurance" },
+        ]}
+      />
 
       {/* ================= KEY STATS BAR ================= */}
-      <section className="border-y border-slate-100 bg-[#fff9f8] py-8">
-        <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-8 lg:px-16">
+      <section className="border-b border-[#1d3840]/10 bg-[#faf7f0] py-8 sm:py-10">
+        <div className="mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12">
+          <div className="mb-6 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm font-medium text-[#41595f]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2
+                className="h-4 w-4 text-[#285b63] shrink-0"
+                aria-hidden="true"
+              />
+              <span>100% Verified Clinical Reviews</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <ShieldCheck
+                className="h-4 w-4 text-[#c53b2c] shrink-0"
+                aria-hidden="true"
+              />
+              <span>Confidential &amp; Anonymity Protected</span>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div>
-              <div className="font-serif text-3xl sm:text-4xl font-bold text-[#1d3840]">5,000+</div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">Families Assisted</p>
+              <div className="font-editorial text-3xl sm:text-4xl font-semibold tabular-nums text-[#162d34]">
+                5,000+
+              </div>
+              <p className="text-xs sm:text-sm text-[#536c72] mt-1">
+                Families Assisted
+              </p>
             </div>
             <div>
-              <div className="font-serif text-3xl sm:text-4xl font-bold text-[#ff7468]">100+</div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">Partner IVF Centers</p>
+              <div className="font-editorial text-3xl sm:text-4xl font-semibold tabular-nums text-[#285b63]">
+                100+
+              </div>
+              <p className="text-xs sm:text-sm text-[#536c72] mt-1">
+                Partner IVF Centers
+              </p>
             </div>
             <div>
-              <div className="font-serif text-3xl sm:text-4xl font-bold text-[#1d3840]">99.8%</div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">Post-Thaw Viability Rate</p>
+              <div className="font-editorial text-3xl sm:text-4xl font-semibold tabular-nums text-[#162d34]">
+                99.8%
+              </div>
+              <p className="text-xs sm:text-sm text-[#536c72] mt-1">
+                Post-Thaw Viability Rate
+              </p>
             </div>
             <div>
-              <div className="font-serif text-3xl sm:text-4xl font-bold text-[#ff7468]">100%</div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">ART Act 2021 Compliant</p>
+              <div className="font-editorial text-3xl sm:text-4xl font-semibold tabular-nums text-[#285b63]">
+                100%
+              </div>
+              <p className="text-xs sm:text-sm text-[#536c72] mt-1">
+                ART Act 2021 Compliant
+              </p>
             </div>
           </div>
         </div>
       </section>
 
       {/* ================= FILTERABLE TESTIMONIALS SECTION ================= */}
-      <section className="mx-auto w-full max-w-[1440px] px-6 py-16 sm:px-8 sm:py-24 lg:px-16">
-        {/* Category Filter Tabs */}
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-12">
-          {[
-            { key: "all", label: "All Testimonials" },
-            { key: "parents", label: "Intending Parents" },
-            { key: "clinics", label: "Fertility Clinics & Doctors" },
-            { key: "donors", label: "Altruistic Donors" },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as any)}
-              className={`rounded-full px-5 py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                activeTab === tab.key
-                  ? "bg-[#1d3840] text-white shadow-xs"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <section
+        id="reviews"
+        className="scroll-mt-32 mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12 py-14 sm:py-20"
+      >
+        {/* Category Filter Buttons */}
+        <div
+          role="group"
+          aria-label="Filter testimonials by category"
+          className="flex flex-wrap items-center justify-center gap-2.5 mb-12"
+        >
+          {FILTER_TABS.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveTab(tab.key)}
+                className={`focus-ring min-h-[44px] rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? "bg-[#1d3840] text-white"
+                    : "bg-[#edf5f2] text-[#162d34] hover:bg-[#1d3840]/10"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Testimonials Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {filtered.map((item) => (
-            <div
+            <article
               key={item.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs transition duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-[#ff7468]/30"
+              className="flex flex-col justify-between rounded-2xl border border-[#1d3840]/12 bg-white p-6 sm:p-8 transition-colors hover:border-[#285b63]/40"
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="inline-block rounded-full bg-[#fff2f0] px-3 py-1 text-[11px] font-bold text-[#ff7468]">
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <span className="inline-block rounded-lg bg-[#edf5f2] px-3 py-1 text-xs font-semibold text-[#285b63]">
                     {item.categoryLabel}
                   </span>
-                  <div className="flex items-center gap-1 text-amber-400">
+                  <div
+                    className="flex items-center gap-0.5 text-[#c89b3c]"
+                    aria-label={`${item.rating} out of 5 stars`}
+                  >
                     {[...Array(item.rating)].map((_, i) => (
-                      <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      <Star
+                        key={i}
+                        className="h-4 w-4 fill-[#c89b3c] text-[#c89b3c]"
+                        aria-hidden="true"
+                      />
                     ))}
                   </div>
                 </div>
 
-                <h3 className="font-serif text-lg font-bold text-[#1d3840] leading-snug">
-                  "{item.highlight}"
+                <h3 className="font-editorial text-lg sm:text-xl font-semibold text-[#162d34] leading-snug">
+                  &ldquo;{item.highlight}&rdquo;
                 </h3>
 
-                <p className="mt-4 text-xs sm:text-sm text-slate-600 leading-relaxed italic">
-                  "{item.quote}"
+                <p className="mt-4 text-sm text-[#41595f] leading-relaxed">
+                  &ldquo;{item.quote}&rdquo;
                 </p>
               </div>
 
-              <div className="mt-8 pt-6 border-t border-slate-100 flex items-center gap-4">
-                <div className="relative h-12 w-12 shrink-0 rounded-full overflow-hidden bg-slate-100 border border-slate-200">
+              <div className="mt-8 pt-5 border-t border-[#1d3840]/10 flex items-center gap-3.5">
+                <div className="relative h-12 w-12 shrink-0 rounded-xl overflow-hidden bg-[#faf7f0] border border-[#1d3840]/10">
                   <Image
                     src={item.avatar}
                     alt={item.author}
                     fill
-                    className="object-cover object-center"
+                    className="object-cover object-top"
+                    sizes="48px"
                   />
                 </div>
-                <div>
-                  <h4 className="text-sm font-bold text-[#1d3840]">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-semibold text-[#162d34]">
                     {item.author}
                   </h4>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#41595f]">
                     {item.identity} • {item.location}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {item.date}
-                  </p>
+                  <p className="text-xs text-[#536c72] mt-0.5">{item.date}</p>
                 </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       </section>
 
       {/* ================= CLINICAL QUALITY SPOTLIGHT ================= */}
-      <section className="bg-slate-50/80 py-16 sm:py-20 border-t border-slate-100">
-        <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-8 lg:px-16">
-          <div className="rounded-2xl bg-white border border-slate-200 p-8 sm:p-12 shadow-xs grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-center">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#ff7468]">
-                Laboratory Assurance
-              </span>
-              <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#1d3840]">
-                Why Fertility Specialists Trust Mediyaz ART Bank
-              </h2>
-              <p className="mt-4 text-sm sm:text-base text-slate-600 leading-relaxed">
-                Fertility treatment outcomes hinge on gamete viability, normal chromosomal karyotype, and absence of infectious contaminants. Every sample released by Mediyaz meets stringent international embryology thresholds:
-              </p>
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-700">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>&gt; 45% post-thaw progressive sperm motility</span>
+      <section
+        id="assurance"
+        className="bg-[#faf7f0] py-16 sm:py-20 border-t border-[#1d3840]/10"
+      >
+        <div className="mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12">
+          <SubtleReveal>
+            <div className="rounded-2xl bg-white border border-[#1d3840]/12 p-7 sm:p-12 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 lg:gap-12 items-center">
+              <div>
+                <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#162d34]">
+                  Why Fertility Specialists Trust Mediyaz ART Bank
+                </h2>
+                <p className="mt-4 text-sm sm:text-base text-[#41595f] leading-relaxed max-w-[62ch]">
+                  Fertility treatment outcomes hinge on gamete viability, normal
+                  chromosomal karyotype, and absence of infectious contaminants.
+                  Every sample released by Mediyaz meets stringent international
+                  embryology thresholds:
+                </p>
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm text-[#162d34]">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2
+                      className="h-4 w-4 text-[#285b63] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>&gt; 45% post-thaw progressive sperm motility</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2
+                      className="h-4 w-4 text-[#285b63] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Automated CASA morphology verification</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2
+                      className="h-4 w-4 text-[#285b63] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>180-day serological window re-test release</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2
+                      className="h-4 w-4 text-[#285b63] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>ISO Class 5 clean air handling environments</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>Automated CASA morphology verification</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>180-day serological window re-test release</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>ISO Class 5 clean air handling environments</span>
+
+                <div className="mt-8 flex flex-wrap gap-3.5">
+                  <Link
+                    href="/clinics"
+                    className="focus-ring min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d3840] hover:bg-[#162d34] px-6 py-3 text-sm font-semibold text-white transition-colors"
+                  >
+                    <span>Partner With Us (Clinics)</span>
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                  <Link
+                    href="/about"
+                    className="focus-ring min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[#1d3840]/20 bg-white hover:bg-[#faf7f0] px-6 py-3 text-sm font-semibold text-[#162d34] transition-colors"
+                  >
+                    Learn About Our Laboratory
+                  </Link>
                 </div>
               </div>
 
-              <div className="mt-8 flex flex-wrap gap-4">
-                <Link
-                  href="/clinics"
-                  className="inline-flex items-center rounded-lg bg-[#1d3840] px-5 py-3 text-sm font-semibold text-white hover:bg-[#285d64] transition"
-                >
-                  Partner With Us (Clinics)
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-                <Link
-                  href="/about"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  Learn About Our Laboratory
-                </Link>
+              <div className="relative h-[280px] sm:h-[340px] w-full rounded-xl overflow-hidden border border-[#1d3840]/10 bg-[#edf5f2]">
+                <Image
+                  src="/img/about_3.png"
+                  alt="Embryology specialist at work"
+                  fill
+                  className="object-cover object-center"
+                  sizes="(max-width: 1024px) 100vw, 400px"
+                />
               </div>
             </div>
-
-            <div className="relative h-[280px] sm:h-[340px] w-full rounded-xl overflow-hidden shadow-xs border border-slate-100">
-              <Image
-                src="/img/about_3.png"
-                alt="Embryology specialist at work"
-                fill
-                className="object-cover object-center"
-              />
-            </div>
-          </div>
+          </SubtleReveal>
         </div>
       </section>
 
       {/* ================= FINAL CALL TO ACTION ================= */}
-      <section className="bg-gradient-to-r from-[#1d3840] to-[#285d64] text-white py-16 sm:py-20 px-6">
+      <section className="bg-[#162d34] text-white py-16 sm:py-20 px-5 sm:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <h2 className="font-serif text-3xl sm:text-4xl font-normal leading-tight">
+          <h2 className="font-editorial text-3xl sm:text-4xl font-semibold leading-tight text-white">
             Start Your Journey with Mediyaz Today
           </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-200">
-            Join thousands of satisfied parents and fertility specialists across India who trust Mediyaz for certified, compliant, and compassionate gamete banking.
+          <p className="mt-4 text-sm sm:text-base text-white/85 max-w-[60ch] mx-auto leading-relaxed">
+            Join thousands of satisfied parents and fertility specialists across
+            India who trust Mediyaz for certified, compliant, and compassionate
+            gamete banking.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
+          <div className="mt-8 flex flex-wrap justify-center gap-3.5">
             <Link
               href="/aspiring-parents"
-              className="rounded-lg bg-[#ff7468] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#ff5d4f] transition"
+              className="focus-ring min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] px-6 py-3 text-sm font-semibold text-white transition-colors"
             >
               For Intended Parents
             </Link>
             <Link
               href="/contacts"
-              className="rounded-lg bg-white px-6 py-3.5 text-sm font-semibold text-[#1d3840] hover:bg-slate-100 transition"
+              className="focus-ring min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white hover:bg-[#faf7f0] px-6 py-3 text-sm font-semibold text-[#162d34] transition-colors"
             >
               Contact Our Medical Team
             </Link>
           </div>
         </div>
       </section>
-    </main>
+
+      <MobileStickyCta
+        primaryLabel="For Intended Parents"
+        primaryHref="/aspiring-parents"
+      />
+    </div>
   );
 }

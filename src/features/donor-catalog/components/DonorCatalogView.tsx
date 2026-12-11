@@ -4,12 +4,19 @@ import React from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
+import {
+  ShieldCheck,
+  ChevronRight,
+  SearchX,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
 import { useDonorCatalog } from "../hooks/useDonorCatalog";
 import type { GameteFilter } from "../types";
 import { DonorControlsBar } from "./DonorControlsBar";
 import { DonorFilterSidebar } from "./DonorFilterSidebar";
 import { DonorGrid } from "./DonorGrid";
-import { DonorTable } from "./DonorTable";
 import { ComparisonDrawer } from "./ComparisonDrawer";
 import { StatutoryProtocolsSection } from "./StatutoryProtocolsSection";
 
@@ -38,8 +45,6 @@ export function DonorCatalogView({ initialGameteType }: { initialGameteType?: Ga
     setEducation,
     setSearchQuery,
     setSortBy,
-    viewMode,
-    setViewMode,
     mobileFiltersOpen,
     setMobileFiltersOpen,
     comparedDonorIds,
@@ -61,26 +66,74 @@ export function DonorCatalogView({ initialGameteType }: { initialGameteType?: Ga
   } = useDonorCatalog(initialGameteType, paramType);
 
   return (
-    <div className="min-h-screen bg-[#f8faf9] text-[#333] pb-20">
-      <section className="bg-gradient-to-r from-[#173037] via-[#214b53] to-[#285b63] text-white py-12 px-4 sm:px-6 lg:px-8 border-b border-[#2d636b]">
-        <div className="max-w-7xl mx-auto">
-          <div className="max-w-3xl">
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight">
-              Find Your Donor Match
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-gray-200 leading-relaxed">
-              Explore medical-grade vitrified oocyte (egg) and cryo-quarantined semen (sperm) donor profiles. Every donor is rigorously screened with Thalassemia HPLC, 550-band chromosomal karyotype, infectious serology, and verified 3-generation medical pedigrees.
-            </p>
+    <div className="font-body min-h-screen bg-[#faf7f0]/55 text-[#162d34] pb-24">
+      {/* ================= CLINICAL CATALOG HEADER ================= */}
+      <section className="bg-[#162d34] text-[#f8f6f1] border-b border-white/10">
+        <div className="mx-auto max-w-[84rem] px-5 sm:px-8 lg:px-12 py-10 sm:py-14">
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="mb-4">
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#9ab5ba]">
+              <li>
+                <Link
+                  href="/"
+                  className="hover:text-[#f8f6f1] transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3c582]"
+                >
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden="true">
+                <ChevronRight className="w-3.5 h-3.5" />
+              </li>
+              <li aria-current="page" className="text-[#f8f6f1] font-semibold">
+                Verified Donor Catalog
+              </li>
+            </ol>
+          </nav>
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl">
+              <div className="mb-3.5">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/8 border border-white/15 text-[#e3c582] text-xs font-semibold tracking-wide">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ART (Regulation) Act, 2021 · Non-Identifying Registry
+                </span>
+              </div>
+              <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[3rem] font-semibold leading-[1.1] tracking-[-0.02em] text-[#f8f6f1] text-balance">
+                Find Your Donor Match
+              </h1>
+              <p className="mt-3.5 text-sm sm:text-[15.5px] text-[#cbe0e3] leading-relaxed max-w-[62ch]">
+                Explore medical-grade vitrified oocyte (egg) and cryo-quarantined semen (sperm)
+                donor profiles. Every donor is rigorously screened with Thalassemia HPLC, 550-band
+                chromosomal karyotype, infectious serology, and verified 3-generation medical
+                pedigrees.
+              </p>
+            </div>
+
+            {/* Compact Registry Telemetry */}
+            <div className="flex flex-wrap items-center gap-6 lg:gap-8 pt-2 lg:pt-0 lg:border-l lg:border-white/15 lg:pl-8 shrink-0">
+              <div>
+                <div className="font-editorial text-2xl sm:text-3xl font-semibold text-[#f8f6f1] tabular-nums leading-none">
+                  {catalogDonors.length}
+                </div>
+                <div className="mt-1 text-xs text-[#9ab5ba]">Verified Profiles</div>
+              </div>
+              <div>
+                <div className="font-editorial text-2xl sm:text-3xl font-semibold text-[#e3c582] tabular-nums leading-none">
+                  180d
+                </div>
+                <div className="mt-1 text-xs text-[#9ab5ba]">Cryo-Quarantine</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+      {/* ================= CATALOG WORKSPACE ================= */}
+      <div className="mx-auto max-w-[84rem] px-5 sm:px-8 lg:px-12 mt-7 sm:mt-9">
         <DonorControlsBar
           filters={filters}
           totalCatalogCount={catalogDonors.length}
           activeFiltersCount={activeFiltersCount}
-          viewMode={viewMode}
           setGameteType={setGameteType}
           setAvailability={setAvailability}
           setBloodType={setBloodType}
@@ -91,12 +144,11 @@ export function DonorCatalogView({ initialGameteType }: { initialGameteType?: Ga
           setEducation={setEducation}
           setSearchQuery={setSearchQuery}
           setSortBy={setSortBy}
-          setViewMode={setViewMode}
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
           onResetAll={resetAllFilters}
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[276px_minmax(0,1fr)] gap-7 lg:gap-8 items-start">
           <DonorFilterSidebar
             filters={filters}
             activeFiltersCount={activeFiltersCount}
@@ -114,73 +166,79 @@ export function DonorCatalogView({ initialGameteType }: { initialGameteType?: Ga
           />
 
           <div className="min-w-0">
+            {/* Results Summary Strip */}
             <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-              <div className="text-xs sm:text-sm text-gray-600">
-                Showing <strong className="text-[#285b63]">{filteredDonors.length}</strong> of{" "}
-                {catalogDonors.length} verified clinical profiles
+              <div className="text-xs sm:text-sm text-[#41595f] flex items-center gap-2">
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-[#162d34] tabular-nums">
+                    {filteredDonors.length}
+                  </strong>{" "}
+                  of{" "}
+                  <span className="tabular-nums">{catalogDonors.length}</span> verified clinical
+                  profiles
+                </span>
                 {isLoading && (
-                  <span className="ml-2 text-xs text-gray-400">(Syncing live registry…)</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#536c72]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#285b63]" aria-hidden="true" />
+                    Syncing registry…
+                  </span>
                 )}
               </div>
+
               {comparedDonorIds.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowComparisonModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff7468] text-white text-xs font-bold hover:bg-[#ff5d50] transition shadow-xs"
+                  className="focus-ring min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#c53b2c] hover:bg-[#a82f22] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>Compare Selected ({comparedDonorIds.length}/3)</span>
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
               )}
             </div>
 
             {loadError && (
-              <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                {loadError}
+              <div
+                role="alert"
+                className="mb-5 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs sm:text-sm flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{loadError}</span>
               </div>
             )}
 
             {filteredDonors.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#edf3f1] text-[#285b63] flex items-center justify-center mx-auto text-2xl mb-4">
-                  🔍
+              <div className="bg-white rounded-2xl border border-[#1d3840]/12 px-6 py-14 text-center">
+                <div className="w-14 h-14 rounded-2xl bg-[#edf5f2] text-[#285b63] flex items-center justify-center mx-auto mb-5">
+                  <SearchX className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <h3 className="font-serif text-xl font-bold text-[#285b63] mb-2">
+                <h2 className="font-editorial text-2xl font-semibold text-[#162d34]">
                   No matching donor profiles found
-                </h3>
-                <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
-                  We could not find any donors matching your specific combination of criteria. Try loosening some filters or contacting our match desk for personalized clinical allocations.
+                </h2>
+                <p className="mt-2.5 text-sm text-[#41595f] max-w-[46ch] mx-auto leading-relaxed">
+                  We could not find any donors matching your current combination of criteria. Try
+                  widening a filter or speaking with our clinical match desk for personalized
+                  allocations.
                 </p>
-                <div className="flex justify-center gap-3">
+                <div className="mt-7 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="px-5 py-2.5 rounded-xl bg-[#285b63] text-white text-xs font-bold hover:bg-[#1f484f] transition"
+                    className="focus-ring min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1d3840] hover:bg-[#162d34] text-white text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Clear All Filters
                   </button>
                   <Link
                     href="/contacts"
-                    className="px-5 py-2.5 rounded-xl border border-[#285b63] text-[#285b63] text-xs font-bold hover:bg-[#edf3f1] transition"
+                    className="focus-ring min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl border border-[#1d3840]/25 bg-white hover:bg-[#edf5f2] text-[#162d34] text-sm font-semibold transition-colors"
                   >
                     Contact Match Desk
                   </Link>
                 </div>
               </div>
-            ) : viewMode === "grid" ? (
-              <DonorGrid
-                donors={filteredDonors}
-                comparedDonorIds={comparedDonorIds}
-                onToggleCompare={toggleCompare}
-                onSelectProfile={(donor) => {
-                  setActiveDonorProfile(donor);
-                  setActiveProfileTab("phenotype");
-                }}
-              />
             ) : (
-              <DonorTable
+              <DonorGrid
                 donors={filteredDonors}
                 comparedDonorIds={comparedDonorIds}
                 onToggleCompare={toggleCompare}

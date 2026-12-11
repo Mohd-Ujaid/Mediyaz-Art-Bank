@@ -1,17 +1,19 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { motion, MotionConfig } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
-  ShieldCheck,
   CheckCircle2,
   Phone,
-  FileText,
-  HeartPulse,
-  ClipboardList,
   Copy,
   Check,
+  ArrowRight,
+  Printer,
 } from "lucide-react";
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface EggSubmittedReceiptProps {
   submittedRegId: string;
@@ -19,139 +21,191 @@ interface EggSubmittedReceiptProps {
   onCopyId: (id: string) => void;
 }
 
+const NEXT_STEPS = [
+  {
+    step: "1",
+    title: "Application & Eligibility Review",
+    text: "Our clinical team verifies donor eligibility (age 23–35, marital record, and spouse consent).",
+  },
+  {
+    step: "2",
+    title: "Health & Clinical Screening",
+    text: "A Mediyaz coordinator will contact you to schedule baseline ultrasound and pathology evaluations.",
+  },
+  {
+    step: "3",
+    title: "Statutory Health & Life Insurance",
+    text: "A comprehensive health and life insurance policy is issued in your name under Section 22 of the ART Act, 2021.",
+  },
+];
+
 export function EggSubmittedReceipt({
   submittedRegId,
   copiedId,
   onCopyId,
 }: EggSubmittedReceiptProps) {
+  const submittedDate = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
   return (
-    <div className="container mx-auto px-4 py-8 sm:py-12 max-w-2xl animate-in fade-in zoom-in-95 duration-300">
-      <div className="rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-200/60 overflow-hidden">
-        <div className="relative bg-gradient-to-b from-[#1d3840] via-[#224b52] to-[#285b63] px-6 sm:px-10 py-10 text-center text-white overflow-hidden">
-          <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/5 blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none" />
-
-          <div className="relative z-10">
-            <div className="mx-auto w-16 h-16 rounded-full bg-emerald-400/20 border-2 border-emerald-400/50 flex items-center justify-center mb-4 shadow-lg shadow-emerald-500/20">
-              <CheckCircle2 className="w-9 h-9 text-emerald-300" />
+    <MotionConfig reducedMotion="user">
+      <div className="font-body max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+          className="rounded-2xl border border-[#1d3840]/14 bg-white overflow-hidden"
+        >
+          {/* Top Brand & Status Strip */}
+          <div className="bg-[#faf7f0] border-b border-[#1d3840]/10 px-6 sm:px-9 py-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Image
+                src="/img/logo.webp"
+                alt="Mediyaz ART Bank"
+                width={96}
+                height={32}
+                className="h-8 w-auto object-contain"
+                priority
+              />
+              <div className="inline-flex items-center gap-2 text-xs text-[#41595f]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#285b63] bg-[#edf5f2] border border-[#285b63]/20 px-2.5 py-0.5 rounded-full">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                  Logged in Registry
+                </span>
+                <span className="tabular-nums text-[#536c72]">{submittedDate}</span>
+              </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-emerald-200 border border-white/15 mb-2.5 backdrop-blur-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              ART Act 2021 Registered
-            </div>
-
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
-              Egg Registration Submitted!
-            </h1>
-            <p className="text-white/85 text-xs sm:text-sm mt-2 max-w-md mx-auto leading-relaxed">
-              Your official female oocyte donor registration has been received and entered into the Mediyaz ART Bank secure registry.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-6 sm:p-8 space-y-6">
-          <div className="relative bg-gradient-to-br from-[#edf3f1] to-teal-50/60 border-2 border-[#285b63]/25 rounded-2xl p-5 sm:p-6 text-center shadow-xs">
-            <div className="flex items-center justify-center gap-2 mb-1.5">
-              <span className="text-[11px] font-bold text-[#285b63] text-center uppercase tracking-wider">
-                Registration ID
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onCopyId(submittedRegId || "")}
-                className="h-8 px-2.5 bg-white hover:bg-slate-50 border-slate-300 text-slate-700 text-xs font-semibold gap-1.5 shadow-2xs cursor-pointer"
-                title="Copy Registration ID"
-              >
-                {copiedId ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700 font-bold">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Copy ID</span>
-                  </>
-                )}
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 my-2">
-              <span className="text-2xl sm:text-3xl font-bold text-[#1d3840] font-mono tracking-wider">
-                {submittedRegId}
-              </span>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="w-6 h-6 text-[#285b63] shrink-0" aria-hidden="true" />
+                <h1 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#162d34] leading-tight">
+                  Egg Donor Registration Confirmed
+                </h1>
+              </div>
+              <p className="text-xs sm:text-sm text-[#41595f] leading-relaxed max-w-[58ch]">
+                Your official oocyte donor dossier has been received under the ART (Regulation) Act,
+                2021. Please keep your reference ID below for all clinical coordination.
+              </p>
             </div>
           </div>
 
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#285b63]" />
-                Next Clinical Steps
-              </h3>
-              <span className="text-[11px] text-slate-500 font-medium">Timeline: 24 - 48 Hours</span>
-            </div>
+          <div className="p-6 sm:p-9 space-y-7">
+            {/* Reference ID Ticket */}
+            <div className="rounded-xl bg-[#edf5f2]/80 border border-[#285b63]/20 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[#536c72] uppercase tracking-wider">
+                  Official Registration ID
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-[#162d34] font-mono tracking-wider tabular-nums mt-0.5 truncate">
+                  {submittedRegId}
+                </p>
+              </div>
 
-            <div className="space-y-3">
-              {[
-                {
-                  step: "1",
-                  title: "Application Review",
-                  text: "Our team verifies donor eligibility (age 23-35, marital record, and husband consent).",
-                  icon: FileText,
-                },
-                {
-                  step: "2",
-                  title: "Health & Clinical Screening",
-                  text: "You will be contacted by our coordinator to schedule ultrasound and health tests.",
-                  icon: HeartPulse,
-                },
-                {
-                  step: "3",
-                  title: "Health & Life Insurance",
-                  text: "A comprehensive health and life insurance policy is issued in your name under Section 22 of ART Act 2021.",
-                  icon: ShieldCheck,
-                },
-              ].map(({ step, title, text, icon: Icon }) => (
-                <div
-                  key={step}
-                  className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 hover:bg-slate-50 transition"
+              <div className="flex items-center gap-2 shrink-0 print:hidden">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onCopyId(submittedRegId || "")}
+                  className="h-9 px-3.5 bg-white hover:bg-[#faf7f0] border-[#1d3840]/18 text-[#162d34] text-xs font-semibold gap-1.5 rounded-xl cursor-pointer"
+                  title="Copy Registration ID"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#285b63]/10 border border-[#285b63]/20 flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs text-[#285b63]">
-                    <Icon className="w-4 h-4 text-[#285b63]" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <p className="text-xs sm:text-sm font-bold text-slate-800">{title}</p>
-                    <p className="text-xs text-slate-600 leading-relaxed">{text}</p>
-                  </div>
-                </div>
-              ))}
+                  {copiedId ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                      <span className="text-emerald-800">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#285b63]" aria-hidden="true" />
+                      <span>Copy ID</span>
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.print()}
+                  className="h-9 px-3.5 bg-white hover:bg-[#faf7f0] border-[#1d3840]/18 text-[#162d34] text-xs font-semibold gap-1.5 rounded-xl cursor-pointer"
+                  title="Print or Save Receipt as PDF"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#285b63]" aria-hidden="true" />
+                  <span>Print</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Connected Clinical Timeline */}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="font-editorial text-lg font-semibold text-[#162d34]">
+                  What Happens Next
+                </h2>
+                <span className="text-xs font-medium text-[#285b63] bg-[#edf5f2] px-2.5 py-0.5 rounded-full">
+                  Response within 24–48 hrs
+                </span>
+              </div>
+
+              <ol className="relative space-y-5 pl-1">
+                <span
+                  className="absolute left-[15px] top-3 bottom-3 w-px bg-[#1d3840]/12"
+                  aria-hidden="true"
+                />
+                {NEXT_STEPS.map(({ step, title, text }) => (
+                  <li key={step} className="relative flex items-start gap-4">
+                    <span className="relative z-10 w-7 h-7 rounded-full bg-[#edf5f2] border border-[#285b63]/25 text-[#1d3840] text-xs font-semibold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+                      {step}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#162d34]">{title}</p>
+                      <p className="text-xs sm:text-[13px] text-[#41595f] mt-0.5 leading-relaxed">
+                        {text}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-teal-50/60 border border-teal-200/70 text-xs text-teal-900 flex items-center gap-2.5">
-            <Phone className="w-4 h-4 text-teal-700 shrink-0" />
-            <span>Need help or have questions? Our clinical donor desk is available Monday through Saturday.</span>
-          </div>
+          {/* Grounded Footer Band */}
+          <div className="bg-[#faf7f0]/80 border-t border-[#1d3840]/10 px-6 sm:px-9 py-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#41595f]">
+              <span className="inline-flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-[#285b63] shrink-0" aria-hidden="true" />
+                <span>Clinical Donor Desk &middot; Mon–Sat, 9:00 AM – 7:00 PM IST</span>
+              </span>
+              <a
+                href="tel:+919667780807"
+                className="font-semibold text-[#1d3840] hover:text-[#c53b2c] hover:underline tabular-nums"
+              >
+                +91 96677 80807
+              </a>
+            </div>
 
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
-            <Link
-              href="/"
-              className="flex-1 text-center bg-[#285b63] hover:bg-[#1d464d] text-white text-xs sm:text-sm font-bold py-3 px-6 rounded-xl shadow-md shadow-[#285b63]/20 transition"
-            >
-              Back to Home
-            </Link>
-            <Link
-              href="/contacts"
-              className="flex-1 text-center border-2 border-[#285b63]/30 hover:border-[#285b63] text-[#285b63] hover:bg-[#edf3f1] text-xs sm:text-sm font-bold py-3 px-6 rounded-xl transition"
-            >
-              Contact Clinical Desk
-            </Link>
+            <div className="flex flex-col sm:flex-row gap-3 print:hidden">
+              <Link
+                href="/"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#1d3840] hover:bg-[#162d34] text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition-colors"
+              >
+                <span>Back to Home</span>
+              </Link>
+              <Link
+                href="/contacts"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 border border-[#1d3840]/20 bg-white hover:bg-[#edf5f2] text-[#162d34] text-sm font-semibold py-2.5 px-5 rounded-xl transition-colors"
+              >
+                <span>Contact Clinical Desk</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-        </div>
+        </motion.div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

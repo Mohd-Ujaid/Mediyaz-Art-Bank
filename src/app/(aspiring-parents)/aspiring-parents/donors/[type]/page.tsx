@@ -1,13 +1,13 @@
-import { DonorCatalogPageShell } from "@/features/donor-catalog/components/DonorCatalogPageShell";
+import { redirect } from "next/navigation";
 
-export default async function AspiringParentsDonorTypePage({
+export default async function AspiringParentsDonorTypeRedirect({
   params,
 }: {
   params: Promise<{ type: string }>;
 }) {
   const resolved = await params;
-  const initialType =
-    resolved.type === "sperm" ? "sperm" : resolved.type === "egg" ? "egg" : "all";
-
-  return <DonorCatalogPageShell initialGameteType={initialType} />;
+  if (resolved.type === "sperm" || resolved.type === "egg") {
+    redirect(`/donors/${resolved.type}`);
+  }
+  redirect("/donors");
 }

@@ -9,6 +9,11 @@ import type {
   EggReferral,
 } from "../validations/egg-registration.schema";
 
+const NAME_REGEX = /^[a-zA-Z][a-zA-Z\s.'-]{1,79}$/;
+const OCCUPATION_REGEX = /^[a-zA-Z][a-zA-Z\s.,/&()-]{1,79}$/;
+const CITY_REGEX = /^[a-zA-Z][a-zA-Z\s.-]{1,59}$/;
+const PINCODE_REGEX = /^[1-9]\d{5}$/;
+
 export function validateEggStep1(
   personalInfo: EggPersonalInfo,
   contactInfo: EggContactInfo,
@@ -16,13 +21,38 @@ export function validateEggStep1(
   agentCode: string | null
 ): Record<string, string> {
   const errs: Record<string, string> = {};
-  if (!personalInfo.fullName?.trim()) errs.fullName = "Full name is required";
+  const fullName = personalInfo.fullName?.trim() || "";
+  if (!fullName) {
+    errs.fullName = "Full name is required";
+  } else if (!NAME_REGEX.test(fullName)) {
+    errs.fullName = "Enter a valid full name (letters only, minimum 2 characters)";
+  }
+
   if (!personalInfo.dateOfBirth) errs.dateOfBirth = "Date of birth is required";
   if (!personalInfo.bloodGroup) errs.bloodGroup = "Blood group is required";
   if (!personalInfo.maritalStatus) errs.maritalStatus = "Marital status is required";
-  if (!personalInfo.education?.trim()) errs.education = "Education qualification is required";
-  if (!personalInfo.occupation?.trim()) errs.occupation = "Occupation is required";
-  if (!personalInfo.monthlyIncome?.trim()) errs.monthlyIncome = "Monthly income is required";
+
+  const education = personalInfo.education?.trim() || "";
+  if (!education) {
+    errs.education = "Education qualification is required";
+  } else if (education.length < 2 || !/[a-zA-Z]/.test(education)) {
+    errs.education = "Enter a valid education qualification (e.g. Graduate, 12th Pass)";
+  }
+
+  const occupation = personalInfo.occupation?.trim() || "";
+  if (!occupation) {
+    errs.occupation = "Occupation is required";
+  } else if (!OCCUPATION_REGEX.test(occupation)) {
+    errs.occupation = "Enter a valid occupation (letters only, no digits)";
+  }
+
+  const monthlyIncome = personalInfo.monthlyIncome?.trim() || "";
+  if (!monthlyIncome) {
+    errs.monthlyIncome = "Monthly income is required";
+  } else if (!/^\d+$/.test(monthlyIncome) || Number(monthlyIncome) <= 0) {
+    errs.monthlyIncome = "Enter a valid monthly income in numbers (e.g. 25000)";
+  }
+
   if (!personalInfo.religion?.trim()) errs.religion = "Religion is required";
   if (!personalInfo.height?.trim()) errs.height = "Height is required";
   if (!personalInfo.weight?.trim()) errs.weight = "Weight is required";
@@ -40,32 +70,72 @@ export function validateEggStep1(
     }
   }
 
-  if (!personalInfo.husbandName?.trim() && !personalInfo.spouseName?.trim()) {
+  const husbandName = (personalInfo.husbandName || personalInfo.spouseName || "").trim();
+  if (!husbandName) {
     errs.husbandName =
       personalInfo.maritalStatus === "Widowed"
         ? "Late husband's name is required under ART Act 2021"
         : "Husband's name is required under ART Act 2021";
-  }
-  if (!personalInfo.husbandOccupation?.trim() && !personalInfo.spouseOccupation?.trim()) {
-    errs.husbandOccupation = "Husband's occupation is required under ART Act 2021";
-  }
-  if (!personalInfo.husbandEducation?.trim() && !personalInfo.spouseEducation?.trim()) {
-    errs.husbandEducation = "Husband's education / qualification is required under ART Act 2021";
+  } else if (!NAME_REGEX.test(husbandName)) {
+    errs.husbandName = "Enter a valid name (letters only, minimum 2 characters)";
   }
 
-  if (!contactInfo.permanentAddress?.trim()) errs.permanentAddress = "Residential address (as per Aadhaar Card) is required";
-  if (!contactInfo.currentAddress?.trim()) errs.currentAddress = "Current address is required";
+  const husbandOccupation = (personalInfo.husbandOccupation || personalInfo.spouseOccupation || "").trim();
+  if (!husbandOccupation) {
+    errs.husbandOccupation = "Husband's occupation is required under ART Act 2021";
+  } else if (!OCCUPATION_REGEX.test(husbandOccupation)) {
+    errs.husbandOccupation = "Enter a valid occupation (letters only, no digits)";
+  }
+
+  const husbandEducation = (personalInfo.husbandEducation || personalInfo.spouseEducation || "").trim();
+  if (!husbandEducation) {
+    errs.husbandEducation = "Husband's education / qualification is required under ART Act 2021";
+  } else if (husbandEducation.length < 2 || !/[a-zA-Z]/.test(husbandEducation)) {
+    errs.husbandEducation = "Enter a valid qualification (e.g. Graduate, 12th Pass)";
+  }
+
+  const permAddr = contactInfo.permanentAddress?.trim() || "";
+  if (!permAddr) {
+    errs.permanentAddress = "Residential address (as per Aadhaar Card) is required";
+  } else if (permAddr.length < 5 || !/[a-zA-Z]/.test(permAddr)) {
+    errs.permanentAddress = "Enter a complete residential address (minimum 5 characters)";
+  }
+
+  const currAddr = contactInfo.currentAddress?.trim() || "";
+  if (!currAddr) {
+    errs.currentAddress = "Current address is required";
+  } else if (currAddr.length < 5 || !/[a-zA-Z]/.test(currAddr)) {
+    errs.currentAddress = "Enter a complete current address (minimum 5 characters)";
+  }
+
   if (!contactInfo.state?.trim()) errs.state = "State is required";
-  if (!contactInfo.city?.trim()) errs.city = "City is required";
-  if (!contactInfo.pincode || contactInfo.pincode.length < 6) errs.pincode = "Valid 6-digit pincode is required";
+
+  const city = contactInfo.city?.trim() || "";
+  if (!city) {
+    errs.city = "City is required";
+  } else if (!CITY_REGEX.test(city)) {
+    errs.city = "Enter a valid city / district name (letters only)";
+  }
+
+  const pincode = contactInfo.pincode?.trim() || "";
+  if (!pincode || !PINCODE_REGEX.test(pincode)) {
+    errs.pincode = "Valid 6-digit Indian pincode is required";
+  }
+
+  if (contactInfo.alternateMobile?.trim() && !/^[6-9]\d{9}$/.test(contactInfo.alternateMobile.trim())) {
+    errs.alternateMobile = "Enter a valid 10-digit Indian mobile number";
+  }
 
   if (contactInfo.emailAddress?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactInfo.emailAddress.trim())) {
     errs.emailAddress = "Please enter a valid email address";
   }
 
   if (referral.sourceReferralType === "Our Staff") {
-    if (!(referral.referrerName || "").trim()) {
+    const staffName = (referral.referrerName || "").trim();
+    if (!staffName) {
       errs.staffName = "Staff member name is required";
+    } else if (!NAME_REGEX.test(staffName)) {
+      errs.staffName = "Enter a valid staff name (letters only)";
     }
   } else if (referral.sourceReferralType === "Refer") {
     const refId = (referral.referrerName || referral.patientOrDonorId || agentCode || "").trim();
